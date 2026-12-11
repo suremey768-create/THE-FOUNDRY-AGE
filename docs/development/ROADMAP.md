@@ -3,39 +3,63 @@
 ## Phase 0 — Foundation
 - [x] Establish project documentation baseline
 - [x] Select Three.js for rendering
-- [ ] Confirm target mobile device tier (TFA-003)
-- [x] Scaffold TypeScript + Vite + Three.js (three 0.187.0, TypeScript 5.9.3, Vite 8.4.2)
+- [x] Scaffold TypeScript + Vite + Three.js
 - [x] Decide Nova Engine is game-specific and lives inside this repository
+- [ ] Confirm target mobile device tier (TFA-003)
 
 ## Phase 1 — Terrain and camera prototype
 - [x] Define coordinate convention (ADR-005)
-- [x] Implement flat 256 × 256 buildable terrain (runtime-verified: dimensions, flatness, full buildability)
-- [x] Add separate non-blocking perimeter decoration (runtime-verified clearance)
+- [x] Implement flat 256 × 256 buildable terrain
+- [x] Add separate non-blocking perimeter decoration
 - [x] Implement isometric default camera, rotation, and zoom
-- [ ] Validate touch behavior on physical devices (synthetic-event verification done; real devices pending TFA-003)
-- [ ] Record performance measurements on physical devices (headless data is not a substitute)
+- [ ] Validate touch behavior on physical devices
+- [ ] Record performance measurements on physical devices
 
 ## Phase 2 — Construction foundation
-- [x] Define provisional 1 m grid and 12 × 10 m workshop footprint using ADR-005 coordinates
-- [x] Implement build-mode grid overlay as a separate scene object; terrain geometry remains unchanged
-- [x] Implement translucent green/red workshop placement preview
-- [x] Implement cell snapping, 90-degree footprint rotation, plot-boundary checks, and occupied-cell validation
+- [x] Define provisional 1 m grid and 12 × 10 m workshop footprint
+- [x] Implement build-mode grid overlay separate from terrain geometry
+- [x] Implement placement preview, snapping, rotation, bounds and occupancy checks
 - [x] Place, select, and demolish a test workshop blockout
-- [x] Create a lightweight stylized industrial workshop blockout with foundation, walls, roof, vent, and chimney
-- [ ] Verify build/typecheck, automated placement edge cases, visual scale, camera readability, and physical-device performance
+- [ ] Verify build/typecheck, placement edge cases, visual scale, camera readability, and device performance
 
-**Implementation status:** First vertical slice committed on `feature/nova-engine-single-repo-baseline`. Runtime/build verification is pending; do not treat Phase 2 as QA-complete.
+## Phase 3 — Nova Map Editor design
+- [x] Decide integrated editor, advanced terrain, both camera modes, and full v1 tool scope
+- [x] Define shared renderer-independent world-document architecture
+- [x] Define v1 JSON document contract and validation rules
+- [x] Define editor tools, command/history model, and delivery milestones
+- [ ] Review design and approve implementation start
 
-## Phase 3 — Economy prototype
-- [ ] Validate one small production and logistics loop using the test building
-- [ ] Define resources, recipes, storage, and balancing only after prototype evidence
+## Phase 4 — World document foundation
+- [ ] Implement typed WorldDocument model and default flat-plain document
+- [ ] Implement schema validation and deterministic JSON serializer/loader
+- [ ] Add round-trip, invalid-document, and compatibility tests
+- [ ] Generate the current flat runtime world from the document without visual regression
 
-## Phase 4 — Progression and content
-- [ ] Define progression, objectives, building catalogue, and content scope
+## Phase 5 — Integrated editor shell
+- [ ] Enter/exit editor mode without a second scene
+- [ ] Implement top-down camera and smooth isometric/top transitions
+- [ ] Implement selection, inspector, dirty state, and save/load controls
+- [ ] Implement command-based undo/redo foundation
 
-## Phase 5 — Release preparation
-- [ ] Platform, compatibility, performance, QA, save-data, and release planning
+## Phase 6 — Terrain authoring
+- [ ] Implement advanced heightfield editing: raise/lower, smooth, flatten, set height
+- [ ] Implement brush settings and dirty-region mesh updates
+- [ ] Implement surface material painting
+- [ ] Verify terrain edits persist and undo/redo correctly
+
+## Phase 7 — World composition tools
+- [ ] Water body creation/editing
+- [ ] Road drawing/editing and junction validation
+- [ ] Zone polygon authoring and validation
+- [ ] Environment object placement/transforms
+- [ ] Game building placement and footprint validation
+
+## Phase 8 — Hardening
+- [ ] Schema migrations, import/export, autosave recovery
+- [ ] Full serializer/history/tool regression suite
+- [ ] Browser and touch QA
+- [ ] Physical-device performance and memory profiling
 
 ## Delivery rule
 
-Each phase should produce a playable, testable increment. Do not build a large catalogue or backend before the construction and first-production loops are proven.
+Each phase should produce a testable increment. The full v1 toolset is the target, but do not implement every tool in one untestable change. Preserve the approved flat-plain map and the reviewed construction baseline. Do not merge branches without explicit approval.
