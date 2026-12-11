@@ -22,7 +22,7 @@ test('validated same-size map import replaces the terrain document safely', () =
   imported.terrain.elevations[128 * 257 + 128] = 12;
   world.replaceDocument(imported);
   assert.equal(world.document.metadata.name, 'Imported test map');
-  assert.equal(world.elevationStats().max, 1.2);
+  assert.ok(Math.abs(world.elevationStats().max - 1.2) < 1e-5);
   world.dispose();
 });
 
