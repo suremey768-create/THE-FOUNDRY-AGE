@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import type { WorldDocumentV1 } from '../world/model/WorldDocument.ts';
 import { fbm2, hash2, smoothstep } from './random.ts';
 export class Terrain{
- readonly mesh:THREE.Mesh;private readonly geometry:THREE.PlaneGeometry;
- constructor(material:THREE.Material,document:WorldDocumentV1){const{width,depth}=document.dimensions;this.geometry=new THREE.PlaneGeometry(width,depth,document.terrain.width-1,document.terrain.depth-1);this.geometry.rotateX(-Math.PI/2);this.applyElevations(document);this.geometry.computeVertexNormals();this.geometry.computeBoundingBox();this.setSafeRaycastBounds(document.dimensions.maxElevation);this.applySurfaceColors(width,depth);this.mesh=new THREE.Mesh(this.geometry,material);this.mesh.name='buildable-plot';this.mesh.receiveShadow=true;this.mesh.castShadow=false}
+ readonly mesh:THREE.Mesh;private readonly geometry:THREE.PlaneGeometry;private maxElevation=100;
+ constructor(material:THREE.Material,document:WorldDocumentV1){const{width,depth}=document.dimensions;this.maxElevation=document.dimensions.maxElevation;this.geometry=new THREE.PlaneGeometry(width,depth,document.terrain.width-1,document.terrain.depth-1);this.geometry.rotateX(-Math.PI/2);this.applyElevations(document);this.geometry.computeVertexNormals();this.geometry.computeBoundingBox();this.setSafeRaycastBounds(document.dimensions.maxElevation);this.applySurfaceColors(width,depth);this.mesh=new THREE.Mesh(this.geometry,material);this.mesh.name='buildable-plot';this.mesh.receiveShadow=true;this.mesh.castShadow=false}
  updateSamples(document:WorldDocumentV1,indices:readonly number[]){const p=this.geometry.attributes.position as THREE.BufferAttribute;for(const i of indices)p.setY(i,document.terrain.elevationOffsetMetres+document.terrain.elevations[i]!*.1);p.needsUpdate=true}
- refreshAll(document:WorldDocumentV1){this.applyElevations(document);this.finishHeightEdit()}
- finishHeightEdit(){this.geometry.computeVertexNormals();this.geometry.computeBoundingBox();this.setSafeRaycastBounds(100)}
+ refreshAll(document:WorldDocumentV1){this.maxElevation=document.dimensions.maxElevation;this.applyElevations(document);this.finishHeightEdit()}
+ finishHeightEdit(){this.geometry.computeVertexNormals();this.geometry.computeBoundingBox();this.setSafeRaycastBounds(this.maxElevation)}
  private setSafeRaycastBounds(maxElevation:number){const box=this.geometry.boundingBox!;box.min.y=-maxElevation;box.max.y=maxElevation;this.geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,0,0),Math.hypot(box.max.x-box.min.x,box.max.z-box.min.z,maxElevation))}
  elevationStats(){const p=this.geometry.attributes.position as THREE.BufferAttribute;let min=Infinity,max=-Infinity;for(let i=0;i<p.count;i++){const y=p.getY(i);min=Math.min(min,y);max=Math.max(max,y)}return{min,max,range:max-min}}
  footprint(){const b=this.geometry.boundingBox??(this.geometry.computeBoundingBox(),this.geometry.boundingBox);return{width:b!.max.x-b!.min.x,depth:b!.max.z-b!.min.z}}

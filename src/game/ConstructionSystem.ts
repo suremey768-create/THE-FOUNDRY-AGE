@@ -44,6 +44,7 @@ export class ConstructionSystem {
   private readonly onInvalidate: () => void;
 
   private buildMode = false;
+  private interactionEnabled = true;
   private rotation = 0;
   private previewState: PreviewState = { anchor: null, valid: false };
   private selected: PlacedBuilding | null = null;
@@ -84,6 +85,8 @@ export class ConstructionSystem {
     window.addEventListener('pointercancel', this.onPointerUp);
     window.addEventListener('keydown', this.onKeyDown);
   }
+
+  setInteractionEnabled(enabled: boolean): void { this.interactionEnabled = enabled; }
 
   get isBuildMode(): boolean {
     return this.buildMode;
@@ -186,7 +189,7 @@ export class ConstructionSystem {
   };
 
   private onPointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0) return;
+    if (!this.interactionEnabled || event.button !== 0) return;
     if (this.buildMode) {
       event.preventDefault();
       event.stopImmediatePropagation();
