@@ -17,11 +17,11 @@ export function paintMeadowSurface(geometry: THREE.BufferGeometry): void {
   const position = geometry.attributes.position as THREE.BufferAttribute;
   const colors = new Float32Array(position.count * 3);
 
-  const grassLight = new THREE.Color(0x4b6335);
-  const grassDark = new THREE.Color(0x354a27);
+  const grassLight = new THREE.Color(0x7c9a5c);
+  const grassDark = new THREE.Color(0x5d7c45);
   const soilLight = new THREE.Color(0x9c7f5b);
   const soilDark = new THREE.Color(0x7f6547);
-  const dryGrass = new THREE.Color(0x596438);
+  const dryGrass = new THREE.Color(0x8d9a5e);
 
   const grass = new THREE.Color();
   const soil = new THREE.Color();
