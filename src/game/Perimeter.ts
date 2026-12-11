@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SEED, WORLD } from './config';
-import { createRng, fbm2, hash2, hashString, smoothstep } from './random';
+import { SEED, WORLD } from './config.ts';
+import { createRng, fbm2, hash2, hashString, smoothstep } from './random.ts';
 
 /** Scatter placement rule for one decoration type. */
 interface ScatterRule {

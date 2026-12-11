@@ -5,9 +5,12 @@ on:
     branches:
       - feature/nova-engine-single-repo-baseline
       - feature/nova-map-editor-design
+      - feature/nova-map-editor-world-document
+      - feature/nova-world-renderer-mobile-shell
   push:
     branches:
       - feature/nova-map-editor-world-document
+      - feature/nova-world-renderer-mobile-shell
 
 permissions:
   contents: read
