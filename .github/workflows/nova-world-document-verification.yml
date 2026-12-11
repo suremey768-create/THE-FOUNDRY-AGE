@@ -8,6 +8,7 @@ on:
       - feature/nova-map-editor-world-document
       - feature/nova-world-renderer-mobile-shell
       - feature/nova-map-editor-mobile-shell
+      - feature/nova-terrain-sculpting-history
   push:
     branches:
       - feature/nova-map-editor-world-document

@@ -5,6 +5,8 @@ import { QUALITY_PRESETS, type QualityLevel, type QualitySettings } from './conf
 import { InputController } from './InputController';
 import { createFlatPlainWorldDocument } from '../world/model/WorldDefaults.ts';
 import { serializeWorldDocument } from '../world/serialization/WorldSerializer.ts';
+import { loadWorldDocument } from '../world/serialization/WorldLoader.ts';
+import { TerrainEditorSystem } from '../editor/TerrainEditorSystem.ts';
 import { Lighting } from './Lighting';
 import { World } from './World';
 
@@ -49,7 +51,7 @@ declare global {
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene: THREE.Scene;
-  readonly world = new World(createFlatPlainWorldDocument());
+  readonly world = new World(loadInitialWorldDocument());
   readonly cameraController = new CameraController();
   readonly construction: ConstructionSystem;
 
@@ -69,6 +71,10 @@ export class Game {
   private readonly editorIso: HTMLButtonElement | null;
   private readonly editorTop: HTMLButtonElement | null;
   private readonly editorExport: HTMLButtonElement | null;
+  private readonly terrainEditor: TerrainEditorSystem;
+  private readonly editorRaise: HTMLButtonElement | null; private readonly editorLower: HTMLButtonElement | null; private readonly editorFlatten: HTMLButtonElement | null;
+  private readonly editorUndo: HTMLButtonElement | null; private readonly editorRedo: HTMLButtonElement | null; private readonly editorSave: HTMLButtonElement | null;
+  private readonly editorImport: HTMLInputElement | null; private readonly editorRadius: HTMLInputElement | null; private readonly editorStrength: HTMLInputElement | null;
 
   private rafId = 0;
   private lastTime = 0;
@@ -120,6 +126,7 @@ export class Game {
       () => this.invalidateRender(),
     );
     this.scene.add(this.construction.group);
+    this.terrainEditor = new TerrainEditorSystem(this.renderer.domElement, this.cameraController.camera, this.world, () => this.invalidateRender(), () => this.updateTerrainHistoryButtons());
 
     this.buildToggle = document.getElementById('build-toggle') as HTMLButtonElement | null;
     this.buildRotate = document.getElementById('build-rotate') as HTMLButtonElement | null;
@@ -132,6 +139,8 @@ export class Game {
     this.editorIso = document.getElementById('editor-view-iso') as HTMLButtonElement | null;
     this.editorTop = document.getElementById('editor-view-top') as HTMLButtonElement | null;
     this.editorExport = document.getElementById('editor-export') as HTMLButtonElement | null;
+    this.editorRaise=document.getElementById('editor-tool-raise') as HTMLButtonElement|null;this.editorLower=document.getElementById('editor-tool-lower') as HTMLButtonElement|null;this.editorFlatten=document.getElementById('editor-tool-flatten') as HTMLButtonElement|null;
+    this.editorUndo=document.getElementById('editor-undo') as HTMLButtonElement|null;this.editorRedo=document.getElementById('editor-redo') as HTMLButtonElement|null;this.editorSave=document.getElementById('editor-save') as HTMLButtonElement|null;this.editorImport=document.getElementById('editor-import-file') as HTMLInputElement|null;this.editorRadius=document.getElementById('editor-brush-radius') as HTMLInputElement|null;this.editorStrength=document.getElementById('editor-brush-strength') as HTMLInputElement|null;
     this.buildToggle?.addEventListener('click', this.onBuildToggle);
     this.buildRotate?.addEventListener('click', this.onBuildRotate);
     this.buildCancel?.addEventListener('click', this.onBuildCancel);
@@ -140,6 +149,8 @@ export class Game {
     this.editorIso?.addEventListener('click', this.onEditorViewIso);
     this.editorTop?.addEventListener('click', this.onEditorViewTop);
     this.editorExport?.addEventListener('click', this.onEditorExport);
+    this.editorRaise?.addEventListener('click',()=>this.setTerrainTool('raise'));this.editorLower?.addEventListener('click',()=>this.setTerrainTool('lower'));this.editorFlatten?.addEventListener('click',()=>this.setTerrainTool('flatten'));
+    this.editorUndo?.addEventListener('click',this.onTerrainUndo);this.editorRedo?.addEventListener('click',this.onTerrainRedo);this.editorSave?.addEventListener('click',this.onEditorSave);this.editorImport?.addEventListener('change',this.onEditorImport);this.editorRadius?.addEventListener('input',this.onBrushRadiusChange);this.editorStrength?.addEventListener('input',this.onBrushStrengthChange);
     window.addEventListener('keydown', this.onGlobalKeyDown);
 
     this.resizeObserver = new ResizeObserver(() => this.onResize());
@@ -210,6 +221,7 @@ export class Game {
     this.editorIso?.removeEventListener('click', this.onEditorViewIso);
     this.editorTop?.removeEventListener('click', this.onEditorViewTop);
     this.editorExport?.removeEventListener('click', this.onEditorExport);
+    this.editorUndo?.removeEventListener('click',this.onTerrainUndo);this.editorRedo?.removeEventListener('click',this.onTerrainRedo);this.editorSave?.removeEventListener('click',this.onEditorSave);this.editorImport?.removeEventListener('change',this.onEditorImport);this.editorRadius?.removeEventListener('input',this.onBrushRadiusChange);this.editorStrength?.removeEventListener('input',this.onBrushStrengthChange);this.terrainEditor.dispose();
     window.removeEventListener('keydown', this.onGlobalKeyDown);
     this.construction.dispose();
     this.input.dispose();
@@ -259,12 +271,12 @@ export class Game {
   private readonly onEditorToggle = (): void => {
     const open = this.editorPanel?.hasAttribute('hidden') ?? true;
     if (open) {
-      this.editorPanel?.removeAttribute('hidden');
+      this.editorPanel?.removeAttribute('hidden');this.terrainEditor.setEnabled(true);this.input.setPointerInputEnabled(false);
       document.body.classList.add('editor-open');
       this.editorToggle?.setAttribute('aria-pressed', 'true');
       if (this.construction.isBuildMode) this.onBuildCancel();
       this.updateEditorViewButtons();
-      if (this.editorStatus) this.editorStatus.textContent = 'Editor shell · terrain and composition tools are being added in stages.';
+      if (this.editorStatus) this.editorStatus.textContent = 'Terrain sculpting active · drag on the map to edit.';this.updateTerrainHistoryButtons();
     } else {
       this.closeEditorPanel();
     }
@@ -298,6 +310,12 @@ export class Game {
     }
   };
 
+  private setTerrainTool(mode:'raise'|'lower'|'flatten'):void{this.terrainEditor.setMode(mode);for(const[b,v]of[[this.editorRaise,'raise'],[this.editorLower,'lower'],[this.editorFlatten,'flatten']]as const)b?.setAttribute('aria-pressed',String(v===mode));if(this.editorStatus)this.editorStatus.textContent=mode+' terrain · drag on the map.';}
+  private updateTerrainHistoryButtons():void{if(this.editorUndo)this.editorUndo.disabled=!this.terrainEditor.canUndo;if(this.editorRedo)this.editorRedo.disabled=!this.terrainEditor.canRedo;}
+  private readonly onTerrainUndo=():void=>{if(this.terrainEditor.undo()&&this.editorStatus)this.editorStatus.textContent='Last terrain stroke undone.';};private readonly onTerrainRedo=():void=>{if(this.terrainEditor.redo()&&this.editorStatus)this.editorStatus.textContent='Terrain stroke restored.';};
+  private readonly onBrushRadiusChange=():void=>{this.terrainEditor.setRadius(Number(this.editorRadius?.value??6));};private readonly onBrushStrengthChange=():void=>{this.terrainEditor.setStrength(Number(this.editorStrength?.value??.4));};
+  private readonly onEditorSave=():void=>{try{localStorage.setItem('tfa-map:'+this.world.document.mapId,serializeWorldDocument(this.world.document));if(this.editorStatus)this.editorStatus.textContent='Map saved in this browser.';}catch(e){if(this.editorStatus)this.editorStatus.textContent=e instanceof Error?e.message:'Save failed; browser storage may be full.';}};
+  private readonly onEditorImport=async():Promise<void>=>{const file=this.editorImport?.files?.[0];if(!file)return;try{if(file.size>32*1024*1024)throw new Error('Map file exceeds 32 MB.');const doc=loadWorldDocument(await file.text());this.world.replaceDocument(doc);this.terrainEditor.clearHistory();if(this.editorStatus)this.editorStatus.textContent='Map imported. Save to keep it in this browser.';this.invalidateRender();}catch(e){if(this.editorStatus)this.editorStatus.textContent=e instanceof Error?e.message:'Map import failed.';}finally{if(this.editorImport)this.editorImport.value='';}};
   private updateEditorViewButtons(): void {
     const top = this.cameraController.currentViewMode === 'top';
     this.editorIso?.setAttribute('aria-pressed', String(!top));
@@ -305,7 +323,7 @@ export class Game {
   }
 
   private readonly closeEditorPanel = (): void => {
-    this.editorPanel?.setAttribute('hidden', '');
+    this.editorPanel?.setAttribute('hidden', '');this.terrainEditor.setEnabled(false);this.input.setPointerInputEnabled(true);
     document.body.classList.remove('editor-open');
     this.editorToggle?.setAttribute('aria-pressed', 'false');
   };
@@ -376,6 +394,8 @@ export class Game {
     };
   }
 }
+
+function loadInitialWorldDocument(){const fallback=createFlatPlainWorldDocument();try{const saved=localStorage.getItem('tfa-map:'+fallback.mapId);return saved?loadWorldDocument(saved):fallback;}catch{return fallback;}}
 
 function percentiles(stamps: number[], durationMs: number): FrameStats {
   const sorted = [...stamps].sort((a, b) => a - b);
