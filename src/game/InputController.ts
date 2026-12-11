@@ -6,18 +6,16 @@ const PINCH_DEAD_ZONE_PX = 8;
 /**
  * Pointer and wheel input for the terrain prototype.
  *
- * Desktop: left-drag rotates; wheel (including trackpad pinch, which arrives
- * as ctrl+wheel) zooms.
- * Touch: one finger rotates; two fingers pinch-zoom. Rotation is suppressed
- * while two fingers are down, so gestures never conflict.
+ * Desktop: left-drag pans; right-drag rotates; wheel zooms.
+ * Touch: one finger pans; two fingers pinch-zoom. Gestures never conflict.
  *
  * Scrolling and browser gestures over the viewport are suppressed in
  * combination with CSS (touch-action: none, overscroll-behavior: none).
  */
 export class InputController {
   private readonly pointers = new Map<number, { x: number; y: number }>();
-  private mode: 'idle' | 'rotate' | 'pinch' = 'idle';
-  private rotatePointerId: number | null = null;
+  private mode: 'idle' | 'pan' | 'rotate' | 'pinch' = 'idle';
+  private activePointerId: number | null = null;
   private rotatePixelsPerTurn = 600;
   private pinchStartDistance = 0;
   private pinchStartZoom = 0;
@@ -47,8 +45,8 @@ export class InputController {
   }
 
   private onPointerDown = (event: PointerEvent): void => {
-    // Mouse: only the primary button. Touch/pen pointers have button 0 on down.
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    // Desktop: left button pans and right button rotates. Touch/pen pans.
+    if (event.pointerType === 'mouse' && event.button !== 0 && event.button !== 2) return;
 
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     // Best effort: keeps receiving moves outside the element for real pointers.
@@ -61,14 +59,13 @@ export class InputController {
     }
 
     if (this.pointers.size === 1) {
-      this.mode = 'rotate';
-      this.rotatePointerId = event.pointerId;
-      // One full drag across the viewport height = one full revolution,
-      // matching the feel of three.js OrbitControls.
+      this.mode = event.pointerType === 'mouse' && event.button === 2 ? 'rotate' : 'pan';
+      this.activePointerId = event.pointerId;
+      // One full drag across the viewport height = one full revolution.
       this.rotatePixelsPerTurn = Math.max(this.canvas.clientHeight, 480);
     } else if (this.pointers.size === 2) {
       this.mode = 'pinch';
-      this.rotatePointerId = null;
+      this.activePointerId = null;
       const points = [...this.pointers.values()];
       this.pinchStartDistance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
       this.pinchStartZoom = this.camera.zoomTargetUnits;
@@ -80,10 +77,16 @@ export class InputController {
     if (!point) return;
 
     const previousX = point.x;
+    const previousY = point.y;
     point.x = event.clientX;
     point.y = event.clientY;
 
-    if (this.mode === 'rotate' && event.pointerId === this.rotatePointerId) {
+    if (this.mode === 'pan' && event.pointerId === this.activePointerId) {
+      this.camera.panByPixels(point.x - previousX, point.y - previousY, this.canvas.clientHeight);
+      return;
+    }
+
+    if (this.mode === 'rotate' && event.pointerId === this.activePointerId) {
       const dx = point.x - previousX;
       if (dx !== 0) {
         this.camera.rotateBy((-dx * Math.PI * 2) / this.rotatePixelsPerTurn);
@@ -108,9 +111,8 @@ export class InputController {
       if (this.pointers.size === 1) {
         // One finger remains: switch back to rotation, anchored on it.
         const [remainingId] = this.pointers.keys();
-        this.mode = 'rotate';
-        this.rotatePointerId = remainingId;
-        this.rotatePixelsPerTurn = Math.max(this.canvas.clientHeight, 480);
+        this.mode = 'pan';
+        this.activePointerId = remainingId;
       } else {
         this.mode = 'idle';
       }
@@ -119,7 +121,7 @@ export class InputController {
 
     if (this.pointers.size === 0) {
       this.mode = 'idle';
-      this.rotatePointerId = null;
+      this.activePointerId = null;
     }
   };
 
