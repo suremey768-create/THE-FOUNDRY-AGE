@@ -4,7 +4,7 @@
 - Branch: `feature/nova-terrain-sculpting-history`, based on M3 mobile shell.
 - Raise, lower and flatten radial brush tools with adjustable radius and strength.
 - Pointer-based mouse/touch editing; a second pointer cancels the brush stroke so two-finger camera gestures remain available.
-- Bounded 80-stroke undo/redo; only changed samples are retained.
+- Bounded undo/redo (80 strokes and 250,000 changed samples maximum); only changed samples are retained.
 - Edits update the canonical WorldDocument int16-decimetre heightfield and the Three.js terrain mesh.
 - Mesh normals and safe raycast bounds are refreshed at stroke end.
 - Explicit save to browser localStorage, deterministic JSON export, validated JSON import.
