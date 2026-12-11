@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { CAMERA } from './config';
+import { CAMERA, WORLD } from './config';
 
 /**
  * Isometric-style orthographic camera with damped rotation and zoom.
  *
- * - Fixed elevation (35.264 deg = true isometric); the user controls only
- *   azimuth and zoom, which matches the prototype scope (no panning yet).
+ * - Fixed elevation (35.264 deg = true isometric); the user controls azimuth,
+ *   zoom, and a damped map-centre offset.
  * - Zoom changes the orthographic frustum height, not the camera distance,
  *   so the view angle never distorts while zooming.
  * - Input-agnostic: gestures are interpreted by InputController, which only
@@ -19,6 +19,8 @@ export class CameraController {
   private halfHeight: number;
   private halfHeightTarget: number;
   private aspect = 1;
+  private readonly center = new THREE.Vector3();
+  private readonly centerTarget = new THREE.Vector3();
   private viewportInitialized = false;
   private readonly elevation = THREE.MathUtils.degToRad(CAMERA.elevationDeg);
 
@@ -56,6 +58,39 @@ export class CameraController {
     this.azimuthTarget += deltaRadians;
   }
 
+  /**
+   * Pan the map by a pointer delta in CSS pixels. Grab-the-map semantics: the
+   * ground content follows the pointer — dragging right moves the map right,
+   * dragging down moves the map down on screen. The camera centre therefore
+   * moves against the pointer, using the current isometric screen basis and
+   * orthographic scale:
+   *   centre -= dX * (screen-right basis)
+   *   centre += dY * (screen-up basis)   // pointer down => view slides toward the viewer
+   */
+  panByPixels(deltaX: number, deltaY: number, viewportHeight: number): void {
+    if (viewportHeight <= 0) return;
+    const unitsPerPixel = (2 * this.halfHeightTarget) / viewportHeight;
+    const sinAzimuth = Math.sin(this.azimuthTarget);
+    const cosAzimuth = Math.cos(this.azimuthTarget);
+    const sinElevation = Math.sin(this.elevation);
+
+    // Camera screen-right and the horizontal projection of screen-up.
+    const rightX = cosAzimuth;
+    const rightZ = -sinAzimuth;
+    // A ground-plane move toward/away from the camera projects vertically
+    // by sin(elevation), so compensate to preserve pixel-accurate dragging.
+    const upX = -sinAzimuth / sinElevation;
+    const upZ = -cosAzimuth / sinElevation;
+
+    this.centerTarget.x += -deltaX * unitsPerPixel * rightX + deltaY * unitsPerPixel * upX;
+    this.centerTarget.z += -deltaX * unitsPerPixel * rightZ + deltaY * unitsPerPixel * upZ;
+
+    // Keep the camera within the playable world and its immediate surroundings.
+    const limit = WORLD.plotHalf + WORLD.decorationHalf;
+    this.centerTarget.x = THREE.MathUtils.clamp(this.centerTarget.x, -limit, limit);
+    this.centerTarget.z = THREE.MathUtils.clamp(this.centerTarget.z, -limit, limit);
+  }
+
   /** Multiply the zoom target (values > 1 zoom out, < 1 zoom in). */
   zoomBy(multiplier: number): void {
     this.setZoom(this.halfHeightTarget * multiplier);
@@ -76,6 +111,8 @@ export class CameraController {
    */
   update(dt: number): boolean {
     this.azimuth = THREE.MathUtils.damp(this.azimuth, this.azimuthTarget, CAMERA.rotationDamping, dt);
+    this.center.x = THREE.MathUtils.damp(this.center.x, this.centerTarget.x, CAMERA.panDamping, dt);
+    this.center.z = THREE.MathUtils.damp(this.center.z, this.centerTarget.z, CAMERA.panDamping, dt);
     this.halfHeight = THREE.MathUtils.damp(
       this.halfHeight,
       this.halfHeightTarget,
@@ -85,11 +122,11 @@ export class CameraController {
 
     const horizontal = Math.cos(this.elevation) * CAMERA.distance;
     this.camera.position.set(
-      Math.sin(this.azimuth) * horizontal,
-      Math.sin(this.elevation) * CAMERA.distance,
-      Math.cos(this.azimuth) * horizontal,
+      this.center.x + Math.sin(this.azimuth) * horizontal,
+      this.center.y + Math.sin(this.elevation) * CAMERA.distance,
+      this.center.z + Math.cos(this.azimuth) * horizontal,
     );
-    this.camera.lookAt(0, 0, 0);
+    this.camera.lookAt(this.center);
     this.applyProjection();
 
     return this.isAnimating();
@@ -98,6 +135,8 @@ export class CameraController {
   isAnimating(): boolean {
     return (
       Math.abs(this.azimuthTarget - this.azimuth) > 1e-4 ||
+      Math.abs(this.centerTarget.x - this.center.x) > 1e-3 ||
+      Math.abs(this.centerTarget.z - this.center.z) > 1e-3 ||
       Math.abs(this.halfHeightTarget - this.halfHeight) > 1e-3
     );
   }
