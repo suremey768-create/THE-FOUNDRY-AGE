@@ -205,8 +205,8 @@ export class ConstructionSystem {
       return;
     }
 
-    const anchor = worldToCell(hit.x, hit.z);
-    if (!anchor) {
+    const hoveredCell = worldToCell(hit.x, hit.z);
+    if (!hoveredCell) {
       this.previewState = { anchor: null, valid: false };
       this.preview.visible = false;
       this.onInvalidate();
@@ -214,6 +214,10 @@ export class ConstructionSystem {
     }
 
     const footprint = this.currentFootprint();
+    const anchor = {
+      i: hoveredCell.i - Math.floor(footprint.width / 2),
+      j: hoveredCell.j - Math.floor(footprint.depth / 2),
+    };
     const check = checkPlacement(anchor, footprint, this.occupied);
     this.previewState = { anchor, valid: check.valid };
     const centre = {
@@ -246,7 +250,6 @@ export class ConstructionSystem {
       z: -WORLD.plotHalf + anchor.j + footprint.depth / 2,
     };
     root.position.set(centre.x, 0, centre.z);
-    root.rotation.y = (this.rotation * Math.PI) / 2;
     root.userData.building = true;
     this.group.add(root);
 
