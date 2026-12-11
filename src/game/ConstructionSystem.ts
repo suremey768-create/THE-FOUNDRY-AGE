@@ -312,7 +312,7 @@ export class ConstructionSystem {
     const accent = new THREE.MeshStandardMaterial({ color: 0xd28b35, roughness: 0.75, metalness: 0.12 });
 
     const foundation = new THREE.Mesh(
-      new THREE.BoxGeometry(footprint.width + 0.8, 0.35, footprint.depth + 0.8),
+      new THREE.BoxGeometry(footprint.width, 0.35, footprint.depth),
       concrete,
     );
     foundation.position.y = 0.175;
