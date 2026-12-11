@@ -271,7 +271,7 @@ export class Game {
   private readonly onEditorToggle = (): void => {
     const open = this.editorPanel?.hasAttribute('hidden') ?? true;
     if (open) {
-      this.editorPanel?.removeAttribute('hidden');this.terrainEditor.setEnabled(true);this.input.setPointerInputEnabled(false);
+      this.editorPanel?.removeAttribute('hidden');this.terrainEditor.setEnabled(true);this.input.setPointerInputEnabled(false);this.construction.setInteractionEnabled(false);
       document.body.classList.add('editor-open');
       this.editorToggle?.setAttribute('aria-pressed', 'true');
       if (this.construction.isBuildMode) this.onBuildCancel();
@@ -323,7 +323,7 @@ export class Game {
   }
 
   private readonly closeEditorPanel = (): void => {
-    this.editorPanel?.setAttribute('hidden', '');this.terrainEditor.setEnabled(false);this.input.setPointerInputEnabled(true);
+    this.editorPanel?.setAttribute('hidden', '');this.terrainEditor.setEnabled(false);this.input.setPointerInputEnabled(true);this.construction.setInteractionEnabled(true);
     document.body.classList.remove('editor-open');
     this.editorToggle?.setAttribute('aria-pressed', 'false');
   };
