@@ -3,6 +3,7 @@ import { CameraController } from './CameraController';
 import { ConstructionSystem } from './ConstructionSystem';
 import { QUALITY_PRESETS, type QualityLevel, type QualitySettings } from './config';
 import { InputController } from './InputController';
+import { createFlatPlainWorldDocument } from '../world/model/WorldDefaults.ts';
 import { Lighting } from './Lighting';
 import { World } from './World';
 
@@ -47,7 +48,7 @@ declare global {
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene: THREE.Scene;
-  readonly world = new World();
+  readonly world = new World(createFlatPlainWorldDocument());
   readonly cameraController = new CameraController();
   readonly construction: ConstructionSystem;
 
