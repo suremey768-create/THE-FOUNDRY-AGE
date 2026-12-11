@@ -141,9 +141,9 @@ export class Perimeter {
    */
   private buildGroundGeometry(): THREE.PlaneGeometry {
     const size = WORLD.groundHalf * 2;
-    // Four-metre samples align exactly with the plot boundary (±128 m),
-    // allowing both surfaces to share the same world-space colour field.
-    const geometry = new THREE.PlaneGeometry(size, size, 420, 420);
+    // Eight-metre samples align exactly with the plot boundary (±128 m),
+    // sharing the world-space colour field without an excessive vertex cost.
+    const geometry = new THREE.PlaneGeometry(size, size, 210, 210);
     geometry.rotateX(-Math.PI / 2);
     this.paintGround(geometry);
     return geometry;
