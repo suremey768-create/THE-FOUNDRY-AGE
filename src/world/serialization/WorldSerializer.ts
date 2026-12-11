@@ -1,5 +1,5 @@
-import type { WorldDocumentV1 } from '../model/WorldDocument';
-import { assertValidWorldDocument, type WorldValidationOptions } from '../model/WorldValidation';
+import type { WorldDocumentV1 } from '../model/WorldDocument.ts';
+import { assertValidWorldDocument, type WorldValidationOptions } from '../model/WorldValidation.ts';
 
 function canonicalize(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonicalize);
@@ -15,10 +15,7 @@ function canonicalize(value: unknown): unknown {
 }
 
 /** Stable JSON suitable for export, version control and round-trip persistence. */
-export function serializeWorldDocument(
-  document: WorldDocumentV1,
-  options: WorldValidationOptions = {},
-): string {
+export function serializeWorldDocument(document: WorldDocumentV1, options: WorldValidationOptions = {}): string {
   assertValidWorldDocument(document, options);
   return JSON.stringify(canonicalize(document), null, 2);
 }
