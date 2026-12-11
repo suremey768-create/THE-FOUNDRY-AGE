@@ -1,0 +1,17 @@
+{
+  "name": "the-foundry-age",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A mobile-first industrial city-builder with the integrated Nova Map Editor.",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test:world": "node --experimental-strip-types --test tests/world/*.test.ts",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": { "three": "^0.187.0" },
+  "devDependencies": { "@types/three": "^0.187.0", "typescript": "~5.9.3", "vite": "^8.4.2" }
+}

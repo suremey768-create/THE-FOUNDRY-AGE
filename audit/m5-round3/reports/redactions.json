@@ -1,0 +1,17 @@
+[
+  {
+    "path": "docs/development/NOVA_MAP_EDITOR_M5_REPORT.md",
+    "replacements": 2,
+    "reason": "Local user-profile path and/or local session identifier."
+  },
+  {
+    "path": "diff/current-vs-head.patch",
+    "replacements": 2,
+    "reason": "Local user-profile path and/or local session identifier."
+  },
+  {
+    "path": "diff/unstaged-vs-index.patch",
+    "replacements": 2,
+    "reason": "Local user-profile path and/or local session identifier."
+  }
+]

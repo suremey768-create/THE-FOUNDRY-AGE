@@ -1,0 +1,23 @@
+ظ£¤ round3: non-finite and invalid limit options never disable absolute ceilings (3.9885ms)
+ظ£¤ round3: sparse terrain, paint and tags are rejected before a save can report success (9.6743ms)
+ظ£¤ round3: timestamp growth is reserved before accepting an auxiliary-boundary document (15.8013ms)
+ظ£¤ round3: recovery repair never deletes a newer valid snapshot omitted by a damaged manifest (15.758ms)
+ظ£¤ round3: snapshot without commit evidence is retained without automatic activation (1.318ms)
+ظ£¤ round3: partial terrain construction releases geometry while preserving active resources (131.8362ms)
+ظ£¤ round3: rollback detaches a candidate reparented by a throwing attachment listener (78.2718ms)
+ظ£¤ round3: reserved timestamp boundary survives repeated ordinary edits, Unicode and extended timestamps (608.8599ms)
+ظ£¤ round3: V1 near its migration-safe ceiling preserves every field and timestamp headroom (58.1358ms)
+ظ£¤ round3: caller options cannot raise hard byte limits or use malformed configurations (344.2682ms)
+ظ£¤ round3: malformed programmatic documents and sparse nested arrays never reach storage (16.0268ms)
+ظ£¤ round3: nested instance cleanup and public listener identity remain safe after multiple failures (1.3454ms)
+ظ£¤ round3: core replacement finishes before cleanup and failing notifications; old state survives precommit failure (66.8576ms)
+ظ£¤ round3: interruption at every storage write restores only a confirmed commit (10.3534ms)
+ظ£¤ round3: confirmation quota is postcommit, old uncertain data and unrelated keys are never pruned (3.2509ms)
+ظ╣ tests 15
+ظ╣ suites 0
+ظ╣ pass 15
+ظ╣ fail 0
+ظ╣ cancelled 0
+ظ╣ skipped 0
+ظ╣ todo 0
+ظ╣ duration_ms 1993.8745

@@ -1,0 +1,7 @@
+{
+  "scannedFiles": 97,
+  "totalBytes": 1386036,
+  "findings": [],
+  "passed": true,
+  "scope": "Publication payload excluding this generated scan summary; dependency/build directories excluded and checked against the staged allowlist before commit."
+}

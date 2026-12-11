@@ -1,0 +1,26 @@
+
+> the-foundry-age@0.1.0 build
+> vite build
+
+vite v8.4.2 building client environment for production...
+transforming...
+ظ£ô 39 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   6.74 kB ظ¤é gzip:   2.15 kB
+dist/assets/index-CXb018A8.css   10.11 kB ظ¤é gzip:   2.67 kB
+dist/assets/index-CLyMLL3V.js   642.64 kB ظ¤é gzip: 164.72 kB
+
+npm.cmd : [plugin builtin:vite-reporter] 
+At line:2 char:1
++ npm.cmd run build 2>&1 | Tee-Object -FilePath (Join-Path $evidenceDir ...
++ ~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([plugin builtin:vite-reporter] :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: 
+https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+ظ£ô built in 5.07s

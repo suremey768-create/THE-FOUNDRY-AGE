@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#b7cddc" />
+    <meta
+      name="description"
+      content="The Foundry Age — industrial city-builder prototype with a flat 256 x 256 buildable plain."
+    />
+    <title>The Foundry Age</title>
+    <link rel="icon" href="data:," />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <div id="app">
+      <header class="hud">
+        <h1>The Foundry Age</h1>
+        <p class="hint">Drag to pan · right-drag to rotate · pinch or scroll to zoom</p>
+      </header>
+      <button id="editor-toggle" class="editor-toggle" type="button" aria-pressed="false" aria-controls="editor-panel">Map Editor</button>
+      <section id="editor-panel" class="editor-panel" aria-label="Map editor controls" hidden>
+        <div class="editor-panel-heading"><strong>Nova Map Editor</strong><button id="editor-close" type="button" aria-label="Close editor">×</button></div>
+        <div class="editor-view-controls" role="group" aria-label="Camera view">
+          <button id="editor-view-iso" type="button" aria-pressed="true">Isometric</button>
+          <button id="editor-view-top" type="button" aria-pressed="false">Top down</button>
+        </div>
+        <div class="editor-map-controls"><button id="editor-new-map" type="button">New Map</button><button id="editor-fit-map" type="button">Fit map</button></div>
+        <div class="editor-terrain-tools"><strong>Terrain tools</strong><div class="editor-tool-row"><button id="editor-tool-raise" type="button" aria-pressed="true">Raise</button><button id="editor-tool-lower" type="button" aria-pressed="false">Lower</button><button id="editor-tool-flatten" type="button" aria-pressed="false">Flatten</button></div><label class="editor-range">Brush radius <output id="brush-radius-value">6 m</output><input id="editor-brush-radius" type="range" min="2" max="18" step="1" value="6" /></label><label class="editor-range">Brush strength <output id="brush-strength-value">0.4 m</output><input id="editor-brush-strength" type="range" min="0.1" max="1.5" step="0.1" value="0.4" /></label><div class="editor-tool-row editor-history-row"><button id="editor-undo" type="button" disabled>Undo</button><button id="editor-redo" type="button" disabled>Redo</button></div></div><div class="editor-persistence-row"><button id="editor-save" type="button">Save map</button><button id="editor-export" class="editor-export" type="button">Export JSON</button></div><label class="editor-import-label" for="editor-import-file">Import map JSON</label><input id="editor-import-file" type="file" accept="application/json,.json" />
+        <p id="editor-status" role="status" aria-live="polite">Choose a camera view or export the current map.</p>
+      </section>
+      <dialog id="new-map-dialog" aria-labelledby="new-map-title" aria-describedby="new-map-help">
+        <div class="new-map-layout">
+          <header class="new-map-heading"><div><h2 id="new-map-title">Create a new map</h2><p id="new-map-help">Draw buildable regions, then subtract restricted areas. The current map stays active until creation succeeds.</p></div><button id="new-map-cancel" type="button">Cancel</button></header>
+          <div class="new-map-settings">
+            <label>Map name<input id="new-map-name" type="text" maxlength="120" value="Untitled map" autocomplete="off" /></label>
+            <label>Width (m)<input id="new-map-width" type="number" min="1" max="2048" step="1" value="256" inputmode="numeric" /></label>
+            <label>Depth (m)<input id="new-map-depth" type="number" min="1" max="2048" step="1" value="256" inputmode="numeric" /></label>
+            <p id="new-map-estimate" role="status" aria-live="polite"></p>
+            <p id="new-map-large-warning" hidden>Large maps use more memory and may pause during creation, sculpting, or saving. The maximum size is not verified safe for mobile. Keep JSON exports as backups.</p>
+          </div>
+          <div class="new-map-workspace">
+            <div class="new-map-drawing"><canvas id="new-map-canvas" aria-label="Top-down map polygon drawing surface" aria-describedby="new-map-help new-map-status"></canvas><p class="new-map-legend"><span class="allowed-key">Green: buildable union</span><span class="restricted-key">Red: restricted, including its edges</span><span>Grey: terrain only</span></p></div>
+            <aside class="new-map-tools" aria-label="Polygon tools">
+              <div class="new-map-tool-modes" role="group" aria-label="Drawing mode"><button id="new-map-allowed" type="button" aria-pressed="true">Buildable area</button><button id="new-map-restricted" type="button" aria-pressed="false">Restricted area</button><button id="new-map-select" type="button" aria-pressed="false">Select / move</button></div>
+              <div class="new-map-actions"><button id="new-map-finish" type="button">Close polygon</button><button id="new-map-undo" type="button">Undo vertex</button><button id="new-map-cancel-polygon" type="button">Cancel polygon</button></div>
+              <label>Polygons<select id="new-map-polygons" aria-label="Select polygon"><option value="">Choose a polygon</option></select></label>
+              <div class="new-map-actions"><button id="new-map-delete" type="button">Delete selected</button><button id="new-map-full" type="button">Allow whole map</button><button id="new-map-clear" type="button">Clear all</button></div>
+              <p>Tap/click to add vertices. Close a ring, then add another. In Select / move, drag a vertex; invalid moves are rejected. Pinch and extra touches do not add vertices.</p>
+              <p>Up to 64 polygons, 256 vertices per polygon and 1,024 vertices in total.</p>
+            </aside>
+          </div>
+          <footer class="new-map-footer"><p id="new-map-status" role="status" aria-live="polite"></p><button id="new-map-create" type="button" disabled>Create map</button></footer>
+        </div>
+      </dialog>
+      <nav class="construction-hud" aria-label="Construction controls">
+        <button id="build-toggle" type="button" aria-pressed="false">Build workshop</button>
+        <button id="build-rotate" type="button" disabled>Rotate 90°</button>
+        <button id="build-cancel" type="button" hidden>Cancel</button>
+        <span id="build-status" role="status" aria-live="polite">Select a building to inspect · Delete to demolish</span>
+      </nav>
+    </div>
+  </body>
+</html>

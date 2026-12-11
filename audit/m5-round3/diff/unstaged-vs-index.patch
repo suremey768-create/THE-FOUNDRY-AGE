@@ -1,0 +1,1890 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 1aac4ba15b483721c76c4d4f685e2773c0dcd3a8..cf5b54fc24ea58c31725c1afe0fa33318ca6a3f2 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -5,11 +5,13 @@
+ ### Nova Map Editor M5
+ 
+ - New Map workflow with configurable dimensions, sample-budget feedback and mouse/touch drawing of multiple concave/disjoint buildable polygons and restricted polygons.
+-- Schema V2, detached lossless V1 migration, and exact complete-cell permitted-union/restricted-contact validation shared by workshop preview and commit.
++- Schema V2, detached lossless migration for accepted V1 input (migration-budget overflow is rejected unchanged), and exact complete-cell permitted-union/restricted-contact validation shared by workshop preview and commit.
+ - Transactional dimension-changing creation/import with adapted surroundings/camera/lighting; state resets only on successful activation.
+ - Last-successful-save restoration using immutable snapshots, atomic manifests and safe quota/corruption recovery.
+ - Geometry, migration, placement, transactional state, browser storage and M4 history/input regression tests; repeatable browser viewport/synthetic-pointer QA. See `docs/development/NOVA_MAP_EDITOR_M5_REPORT.md`.
+ - Default terrain/perimeter buffers preserved. Roads, water, general zones/object authoring and physical-device performance remain outside this milestone.
++- Audit remediation: compact bounded JSON round trips, attachment rollback and isolated disposal listeners, orientation-aware camera limits, and recovery-aware snapshot retention. Historical publication blockers resolved; M5 publication remains awaiting explicit approval.
++- Round 3 final verification: 78 world tests, separate 15-test reliability suite and actual viewport/storage/Round 3 browser QA passed after correcting test iframe realm handling. Documentation now records core state before disposal, independent notification diagnostics, timestamp/migration budgets and confirmed-only recovery with retained unconfirmed data. No application feature was added during final verification.
+ 
+ ### Added
+ 
+@@ -26,6 +28,6 @@
+ 
+ ### Known limitations
+ 
+-- No physical-device testing has been performed yet (TFA-003 remains open); all automated verification ran in headless Chromium with CPU (SwiftShader) rendering, so the 60 FPS target is not yet measured on representative mobile hardware.
+-- Touch input was exercised with synthetic pointer events in headless Chromium, not with real finger input.
+-- The production JS bundle is ~562 kB (141 kB gzip) because three.js is a single required dependency; acceptable for the prototype, revisit if code-splitting becomes worthwhile.
++- No physical-device testing has been performed yet (TFA-003 remains open). Historical baseline checks used headless Chromium/SwiftShader; Round 3 used in-app desktop Chromium/ANGLE Intel graphics. The 60 FPS target remains unmeasured on representative mobile hardware.
++- Touch input was exercised with synthetic pointer events, without real finger input.
++- Current Round 3 production JS is 642.64 kB (164.72 kB gzip); Vite's existing >500 kB chunk warning remains. Maximum-map rendering, sustained memory/thermal behavior and GPU-failure recovery remain unverified.
+diff --git a/README.md b/README.md
+index fa1113fe124bf05e3fcdba47b49fa9052071df39..2f9c3d9c50de7e9ee811eb0e6e5462deb7c6a55a 100644
+--- a/README.md
++++ b/README.md
+@@ -39,16 +39,16 @@ Every complete 1 m cell of a rotated workshop footprint must be contained in the
+ ## Save, import and compatibility
+ 
+ - Save map commits a validated browser snapshot and restores the last successfully saved active map on restart.
+-- Current and previous snapshots provide recovery. Missing/corrupt storage falls back safely; quota failures preserve the prior committed save and leave edits unsaved. Storage is local to this browser/device/origin.
+-- Export JSON provides a portable backup. Import validates/migrates first and prepares the replacement world before activation. Failed creation/import preserves the active world and history/construction state.
+-- Schema V1 imports migrate to V2 with full-map permissions and preserve existing fields. Future versions are rejected.
++- Current/previous manifests and sequenced commit records identify confirmed recovery candidates. Reads never delete data. Bare unconfirmed or corrupt snapshots are retained without automatic activation; there is no recovery browser UI. After confirmation, pruning removes only older valid commit-record snapshots with two newer confirmed saves. Older data may therefore exceed two snapshots. Pre-commit quota failures preserve earlier valid saves and leave edits unsaved; confirmation/cleanup errors after commit are diagnostics for an already saved map. Storage is local to this browser/device/origin; cross-tab writers are uncoordinated.
++- Export JSON provides a compact deterministic backup within the same format budget used by creation, import and saving. Import validates/migrates and prepares the replacement world before activation. Failure before the transaction commit point preserves the active world and history/construction state. After commit, dirty/history/construction state resets before old-resource disposal; cleanup and notifications run independently and retain diagnostics while the new map remains active. A failing status callback may prevent on-screen diagnostic publication.
++- Accepted schema V1 imports migrate to V2 with full-map permissions and preserve existing fields. V1 is rejected unchanged if the prospective V2 data plus timestamp reservation exceeds the budget. Future versions are rejected.
+ - Successful replacement resets terrain history and runtime workshop placements. Workshops are still a construction blockout and are **not serialized**.
+ 
+ ## Limits and remaining scope
+ 
+ - Integer width/depth: 1–2,048 m; `(width + 1) × (depth + 1)` must not exceed **4,194,304 samples**. In particular, 2048 × 2048 exceeds the sample cap.
+ - Up to 64 permission polygons, 256 vertices each, 1,024 vertices total. Concave/disjoint/overlapping allowed rings and overlapping restrictions are supported; source rings must be simple and non-degenerate.
+-- Import/browser-save reload limit: 32 MiB JSON. Browser quota can be smaller. Recovery snapshots need additional space.
++- Import/export/browser-save format limit: **48 MiB JSON**, including a **1 MiB budget for data other than elevation/paint arrays** and headroom for an extended ISO update timestamp. Compact JSON reserves worst-case int16/paint growth at the sample ceiling. Caller limit options can tighten but cannot raise hard ceilings; invalid options and sparse/non-JSON documents are rejected. Browser quota is separate and can be much smaller; retained uncertain data can also consume quota. A supported map can still fail browser saving due to quota; export remains available.
+ - These ceilings are **not mobile-safe performance guarantees**. Large maps have an unchunked terrain mesh, whole-mesh normal updates at stroke end, synchronous JSON work, and higher peak replacement memory. The UI warns above the default sample count.
+ - Roads, water, material painting, general zones/object authoring, slope-aware construction, autosave/cloud sync and gameplay economy/progression remain deferred. Persisted composition fields are preserved; M5 does not author/render those collections.
+ 
+@@ -67,9 +67,11 @@ With the development page open, run the repeatable viewport/synthetic-pointer br
+ 
+ ```js
+ await (await import('/tests/browser/m5-browser-qa.js')).runM5BrowserQA()
++await (await import('/tests/browser/m5-browser-qa.js')).runM5BrowserStorageQA()
++await (await import('/tests/browser/m5-browser-qa.js')).runM5Round3QA()
+ ```
+ 
+-Use `?debug=1` for the runtime inspection hook. Browser results and final build evidence are recorded in [the M5 report](docs/development/NOVA_MAP_EDITOR_M5_REPORT.md). Physical-device finger input, sustained memory/thermal behavior and frame-time percentiles remain unverified. No 60 FPS claim is made.
++The storage QA uses a temporary namespace and removes its own keys. Round 3 exercises notification failures, metadata-boundary sculpting and actual renderer disposal in disposable iframes. Tests clone documents in the receiving realm and allocate Three.js resources in the renderer's realm. Use `?debug=1` for the runtime inspection hook. Current results are recorded in [the M5 report](docs/development/NOVA_MAP_EDITOR_M5_REPORT.md). Model round trips at the sample ceiling are format checks; maximum-map rendering, physical-device finger input, sustained memory/thermal behavior and frame-time percentiles remain unverified. No 60 FPS claim is made.
+ 
+ ## Documentation
+ 
+diff --git a/docs/TECHNICAL_ARCHITECTURE.md b/docs/TECHNICAL_ARCHITECTURE.md
+index b35bf3fb5d57158f4e48229c3ff16827ff2c7492..9d99fcf0818f7638a1af1ca2070db152c8a630a7 100644
+--- a/docs/TECHNICAL_ARCHITECTURE.md
++++ b/docs/TECHNICAL_ARCHITECTURE.md
+@@ -68,7 +68,11 @@ The editor changes the world document through validated commands. The world rend
+ 
+ The default document represents the approved flat 256 × 256 m plain. Advanced terrain editing is available for other maps and must not silently change that default.
+ 
+-M5 uses schema V2 with explicit polygon permission fields and a detached V1 migration. `WorldBuildability` evaluates complete cells against permitted unions and restricted contact independently of Three.js. `NewMapDraft` owns unallocated authoring data; `NewMapController` owns 2D drawing/UI. Runtime replacement prepares world, grid, camera, lighting and fog participants before commit/rollback; only success resets tool/construction state. Browser persistence uses immutable current/previous snapshots and commits the active manifest last. Terrain remains one unchunked mesh; geometry budgets and memory peaks are documented limitations, not device-performance guarantees.
++M5 uses schema V2 with explicit polygon permission fields and a detached V1 migration. `WorldBuildability` evaluates complete cells against permitted unions and restricted contact independently of Three.js. `NewMapDraft` owns unallocated authoring data; `NewMapController` owns 2D drawing/UI. Runtime replacement prepares world, grid, camera, lighting and fog participants before commit/rollback; only successful activation resets tool/construction state. Browser persistence commits through the active manifest, then writes a recovery commit record. Terrain remains one unchunked mesh; geometry budgets and memory peaks are documented limitations, not device-performance guarantees.
++
++The commit point follows every participant's activation. Game applies its owned dirty/history/construction/interaction state before disposing superseded resources. Detached construction cleanup and independent history/construction/UI/render notifications follow; their errors remain in `worldReplacementDiagnostics` without reversing activation. A failed status callback may prevent on-screen publication. `OwnedResources` wraps public disposal-listener registration before renderer use and attempts instanced attributes independently; listeners predating ownership are outside that isolation. The renderer regression verifies geometry release in Three r187, not arbitrary shutdown/GPU-failure recovery.
++
++Compact deterministic JSON has a 48 MiB hard payload cap and 1 MiB non-terrain budget, including extended ISO timestamp headroom and worst-case terrain growth. V1 preflight measures its prospective V2 representation and rejects overflow without changing input. Storage recovery uses manifest/commit evidence ordered by known sequence. Bare unconfirmed, corrupt and legacy snapshots remain retained; only older valid commit-record snapshots with two newer confirmed saves can be pruned after confirmation. Cross-tab coordination and a UI for explicit unconfirmed-snapshot recovery remain unimplemented. See `WORLD_DOCUMENT_FORMAT.md` and the Round 3 report for tested boundaries.
+ 
+ See:
+ - `docs/NOVA_MAP_EDITOR_SPECIFICATION.md`
+diff --git a/docs/WORLD_DOCUMENT_FORMAT.md b/docs/WORLD_DOCUMENT_FORMAT.md
+index 5fd86045f745aa977c820f5008bde6606f18f57e..756615e15feb9a6fed681214ebe909c010d39506 100644
+--- a/docs/WORLD_DOCUMENT_FORMAT.md
++++ b/docs/WORLD_DOCUMENT_FORMAT.md
+@@ -96,11 +96,31 @@ All IDs are stable strings. All numeric values must be finite. Geometry must be
+ 8. Road/zone/water geometry must contain enough points, remain within bounds, and pass self-intersection checks where applicable.
+ 9. Instance transforms must be finite with positive scale ≤100. Optional registry checks report missing assets; a general asset/footprint registry is not implemented. Runtime workshops are not serialized.
+ 10. Loading is atomic: invalid documents do not partially replace the active world.
++11. Non-terrain JSON (the entire document with `elevations` and `materialIndices` replaced by empty arrays) must fit 1 MiB UTF-8, including headroom for replacing `metadata.updatedAt` with a 27-character ASCII extended ISO timestamp. The reservation uses the encoded current timestamp size and never discounts a larger existing value. Reserve 7 bytes per int16 elevation and 4 per paint index, including commas. At the 4,194,304-sample ceiling, `11 × samples + 1 MiB < 48 MiB`. Factories, V1/V2 validators and runtime activation enforce this policy; no data is silently truncated. V1 is measured as its prospective V2 representation, including the permission fields.
++12. Programmatic documents must contain dense arrays and plain JSON data. Sparse arrays, non-finite numbers, cycles, accessors and non-JSON objects are rejected. An object passed directly between browser realms must be cloned in the receiving realm before validation; JSON import already parses in that realm.
++
++## JSON size policy
++
++Exports and browser snapshots are compact JSON with deterministic sorted object keys and unchanged numeric arrays/schema. Serialization does not clone the large arrays to order keys. The shared hard payload limit is 48 MiB UTF-8 for serialization, import/file preflight and browser-save reload. Import may apply a smaller caller-specified limit, but cannot raise the hard cap. Dimension, sample and byte-limit options must be positive finite safe integers; larger options are clamped to the hard ceilings, and malformed options are rejected. Pretty-printed or third-party input still has to fit the input byte limit. Saving validates and reloads the exact serialized representation before any storage write.
++
++The previous 1300 × 1300 fixture produced 33,825,013 formatted bytes and failed its own 32 MiB import cap. Its compact export is now 6,766,299 bytes. Compact worst-case int16/paint data at 2047 × 2047 also round-trips in the model suite. Neither result measures maximum-map rendering or mobile performance. Actual browser storage quota remains independent, often much smaller than 48 MiB, and save failure must preserve earlier saves.
+ 
+ ## Compatibility
+ 
+-`WorldDocumentV1` retains literal `schemaVersion: 1` and its original fields. The loader validates V1, clones it, changes the version to 2 and adds one full-map allowed rectangle plus an empty restriction array. All legacy terrain, metadata, composition collections and optional editor state remain intact. The input is never mutated. V2 requires explicit permission fields; missing permissions are rejected rather than repaired. Unknown/future versions are rejected.
++`WorldDocumentV1` retains literal `schemaVersion: 1` and its original fields. The loader validates V1, clones it, changes the version to 2 and adds one full-map allowed rectangle plus an empty restriction array. For accepted input, all legacy terrain, metadata, composition collections and optional editor state remain intact. V1 preflight measures the migrated V2 document and timestamp reservation: a legacy payload that would exceed that budget is rejected with the original data unchanged and a message to shorten metadata in a copy. Near-boundary and one-byte-over cases are covered by the Round 3 tests. V2 requires explicit permission fields; missing permissions are rejected rather than repaired. Unknown/future versions are rejected.
++
++## Runtime replacement and diagnostics
++
++The default generated V2 document preserves the approved 256 × 256 dimensions, flat heightfield and visuals. Import parses at most 48 MiB JSON, then migrates/validates and returns detached data. Runtime activation stages terrain/perimeter, grid, camera, lighting and fog. The commit point follows successful activation of every participant. Before it, tested scene attachment failures restore the old references and exact owned parent/child state, including a reparented candidate; rollback and candidate cleanup attempt all participants even after a secondary exception.
++
++After commit, Game first marks the map dirty/render-needed, clears pending terrain edits and history, clears construction occupancy/selection/pointers, detaches old workshops/outline, and sets interaction state. This application-owned core transition precedes old-resource disposal. Participant disposal then runs, followed by detached construction cleanup, history notification, construction invalidation, build-control publication, status publication and render invalidation. Each post-commit action is attempted independently. Failures are retained in `worldReplacementDiagnostics`; console warning is also attempted. These failures do not reverse activation or make `replaceActiveWorld` report failed activation. A failing status callback can prevent the on-screen diagnostic from appearing; the tests verify diagnostic retention and continued processing, not infallible UI publication.
++
++`OwnedResources` registers ownership before external dispose listeners and renderer use. It wraps public `addEventListener`/`removeEventListener`/`hasEventListener` for disposal, preserving listener identity without replacing `dispatchEvent` or reading private dispatcher storage. Wrapped listener errors are collected while later listeners run. `disposeResource` separately attempts the instanced mesh event, instance matrix/color attributes and morph texture; geometry/material owners release those resources separately. Listeners registered before ownership cannot be isolated retroactively. Round 3 checks a partial terrain-construction failure and actual renderer geometry accounting after injected listener failures; this does not prove complete shutdown or GPU-exhaustion recovery.
++
++## Browser snapshots, commit records and recovery
++
++Save first writes a uniquely keyed immutable snapshot, then a backup pointer to the selected valid predecessor when present, then the new active current/previous manifest with a positive sequence. The active manifest write is the commit point. A commit record (`tfa-map:commit:` + snapshot key, containing the key and sequence) is written afterward as recovery evidence; snapshot keys do not encode chronological order. Confirmation-write failures are post-commit diagnostics: the new manifest still identifies a saved map, and pruning is skipped. Game clears the dirty flag for a committed save and reports storage diagnostics. Snapshot/backup/active-manifest write failures preserve the earlier valid save and leave edits dirty; cleanup attempts to remove only the candidate. An interrupted write can leave an unconfirmed snapshot.
+ 
+-The default generated V2 document preserves the approved 256 × 256 dimensions, flat heightfield and visuals. Import parses at most 32 MiB JSON, then migrates/validates and returns detached data. Runtime activation stages terrain/perimeter, grid, camera, lighting and fog before commit; failures roll back. Only successful activation resets terrain history and runtime construction state.
++Reads and saves build the same candidate inventory from valid primary/backup manifests, valid commit records and the legacy default save. Candidates are ordered by descending known sequence; old pointers without sequence and legacy data use sequence zero, so their chronology may be incomplete. The first loadable candidate is used. A commit record can recover a newer confirmed snapshot even when damaged manifests omit it. Recovery reads never modify or delete storage. The interruption regression captures storage after each of the four writes and verifies restart from those bytes; it does not terminate a browser process or test storage durability across power loss.
+ 
+-Browser saves use immutable snapshots, a current/previous manifest written last, and a backup manifest. Restart restores the last committed valid map, then prior snapshot/manifest or legacy default save. Storage failures do not clear dirty state or overwrite the previous committed snapshot. See `src/world/serialization/BrowserWorldStore.ts`.
++Bare snapshot keys with no manifest/commit evidence are retained and listed in `unconfirmedSnapshots`, with a warning, and never automatically activated or pruned. There is no implemented UI to browse/export these keys; explicit recovery remains manual. Unknown/corrupt snapshots, legacy data and unrelated keys are retained even when this exceeds two snapshots. Only after a successful confirmation write may pruning remove older valid snapshots with commit records and two strictly newer valid committed saves. Normal confirmed saves retain two snapshots; failed cleanup may retain more. No snapshots are deleted to free quota before commit. Simultaneous writers in separate tabs are not coordinated. See `src/world/serialization/BrowserWorldStore.ts` and the current Round 3 evidence in `development/NOVA_MAP_EDITOR_M5_REPORT.md`.
+diff --git a/docs/decisions/ADR-009-new-maps-freeform-buildable-areas.md b/docs/decisions/ADR-009-new-maps-freeform-buildable-areas.md
+index 1472689d96ef2e9e4c88eb036dd1d4946b5d9d31..6b7911ab47fa06a85e901e417f2c813dfaa980ac 100644
+--- a/docs/decisions/ADR-009-new-maps-freeform-buildable-areas.md
++++ b/docs/decisions/ADR-009-new-maps-freeform-buildable-areas.md
+@@ -42,5 +42,6 @@ Nova Map Editor currently edits an existing 256 × 256 m world. New-map creation
+ - Large maps must respect the terrain sample cap; UI must show estimated sample count and reject unsafe dimensions before allocation.
+ - Approved M5 scope: New Map, dimensions, polygon buildability, validation and construction integration. Composition authoring remains deferred; the older editor delivery plan is updated accordingly.
+ - New maps retain the existing surrounding environment adapted to dimensions. This is compatibility scenery, not an automatic-decoration authoring feature. Default scenery buffers remain unchanged.
+-- Save/restart restores the last successfully saved active map. Immutable snapshots and a manifest written last preserve prior saves on quota failure; corrupt/missing data is recovered without deletion where a prior valid snapshot exists.
++- Save/restart restores the latest loadable confirmed candidate identified by manifest/commit evidence. Immutable snapshots and an active-manifest commit preserve the prior valid save on pre-commit quota failure; confirmation follows commit and may report diagnostics. Recovery reads never delete data. Bare unconfirmed snapshots are retained without automatic activation.
+ - The original 2,048 m axis and 4,194,304 sample ceilings are retained and accompanied by large-map warnings. They are not mobile-safety claims.
++- Audit remediation, reconciled to the tested Round 3 implementation: compact JSON has a shared 48 MiB payload cap, 1 MiB non-terrain budget, worst-case terrain reservation and extended ISO timestamp headroom. V1 preflight measures its V2 representation and rejects overflow unchanged. After every runtime participant activates, core history/construction/dirty state resets before disposal; independent notifications retain diagnostics even when UI publication fails. Recovery/save share sequenced evidence selection. Pruning after confirmation removes only older valid commit-record snapshots with two newer confirmed saves; corrupt, unknown, unconfirmed and legacy data is retained even above two snapshots. Public disposal-listener wrappers require ownership before external listeners. See the M5 report for evidence and limits; no new feature or broader recovery guarantee is implied by this documentation reconciliation.
+diff --git a/docs/development/HANDOFF.md b/docs/development/HANDOFF.md
+index aa03876801847fd34d4485f547d390f0d6ca0c61..85858638e3e58c8982c79660b402482e088173c1 100644
+--- a/docs/development/HANDOFF.md
++++ b/docs/development/HANDOFF.md
+@@ -5,11 +5,13 @@
+ M5 New Map and freeform construction permissions are implemented on `feature/nova-new-map-polygon-build-zones`, building on M1–M4. See `NOVA_MAP_EDITOR_M5_REPORT.md` for stage/final verification evidence. No branch merge or deployment is authorized.
+ 
+ - Same Three.js scene, centred metre coordinates, default 256×256 flat plain and original seeded surroundings.
+-- Schema V2: `buildableAreas` union and `restrictedAreas`; V1 migration preserves data and adds full-map permissions.
++- Schema V2: `buildableAreas` union and `restrictedAreas`; accepted V1 migration preserves data and adds full-map permissions. V1 preflight includes V2 field growth and timestamp headroom, rejecting overflow unchanged.
+ - Mouse/touch New Map draft with dimensions, sample feedback, concave/disjoint polygons, restrictions, selection/vertex movement, delete/undo-last/cancel/clear and preview.
+ - Complete rotated-cell permissions feed both workshop preview and final placement. Allowed/map contact is inclusive; restricted contact is forbidden. Workshops remain runtime-only blockouts.
+-- Terrain raise/lower/flatten and bounded undo/redo remain available. Successful world replacement resets history/construction; failed preparation/commit preserves prior state.
+-- Last successfully saved active map restores after restart. Immutable snapshots and atomic manifest writes protect the prior save on quota failure. Corrupt data is not deleted during read recovery.
++- Terrain raise/lower/flatten and bounded undo/redo remain available. After every participant activates, dirty/history/construction/interaction state resets before old-resource disposal. Cleanup and notifications are independently attempted; diagnostics remain available even if status publication fails. Pre-commit failures preserve prior state in the tested rollback cases. Camera framing and zoom ceilings adapt to orientation changes.
++- Recovery is read-only and uses primary/backup manifest pointers, commit records and legacy data ordered by known sequence. The active manifest commits a save; its commit record follows. Confirmation failure is a diagnostic for a saved map. Only older valid commit-record snapshots with two newer confirmed saves are pruned after confirmation. Unconfirmed/corrupt/legacy/unrelated data is retained, and bare snapshots are never automatically activated; old chronology can be incomplete.
++- Compact JSON, 48 MiB payload cap and a 1 MiB non-terrain budget reserve worst-case terrain edits and a 27-character ASCII ISO update timestamp. Invalid limit options, sparse arrays and non-JSON data are rejected. Browser quota remains a separate limit.
++- Historical author/authentication publication blockers are resolved. No M5 PR or preview branch has been created. Proposed PR head is `feature/nova-new-map-polygon-build-zones`, base is `feature/nova-terrain-sculpting-history` at M4 `a41a697`.
+ 
+ ## Commands
+ 
+@@ -23,7 +25,7 @@ npm.cmd run build
+ npm.cmd run dev -- --host 0.0.0.0 --port 5173 --strictPort
+ ```
+ 
+-Production preview: `npm.cmd run preview -- --host 0.0.0.0 --port 4173 --strictPort`. Development browser checks: `await (await import('/tests/browser/m5-browser-qa.js')).runM5BrowserQA()`.
++Production preview: `npm.cmd run preview -- --host 0.0.0.0 --port 4173 --strictPort`. Development browser checks: `await (await import('/tests/browser/m5-browser-qa.js')).runM5BrowserQA()`, `runM5BrowserStorageQA()` (isolated temporary storage namespace), and `runM5Round3QA()` from the same module. Round 3 final verification on 2026-12-12 ran 78 world tests, the separate 15-test Round 3 suite, all three browser functions, typecheck and build; see the M5 report for current evidence and limitations.
+ 
+ ## Key boundaries
+ 
+@@ -33,12 +35,14 @@ Production preview: `npm.cmd run preview -- --host 0.0.0.0 --port 4173 --strictP
+ - `src/editor/NewMapDraft.ts`: no terrain allocation until creation; invalid polygon edits leave committed draft data intact.
+ - `src/editor/NewMapController.ts`: dialog/canvas/pointer ownership; no second game scene.
+ - `src/game/WorldReplacement.ts`: prepared participant commit/rollback/disposal. `Game.replaceActiveWorld` coordinates World/grid/camera/lighting/fog and resets histories only on success.
++- `src/game/OwnedResources.ts`: public disposal-listener wrappers registered before renderer use; independent instanced attribute cleanup. Does not replace `dispatchEvent` or read private listener storage.
+ 
+ ## Remaining risks and deferred scope
+ 
+ - No physical-device finger, thermal, sustained-memory or frame-time verification. 60 FPS is unmeasured.
+ - Dimension/sample ceilings (2,048 m/4,194,304 samples) are unchanged safety caps, not mobile-safe promises. Terrain is unchunked; full normals update at stroke end; JSON/storage work is synchronous; replacement temporarily holds old/new resources.
+-- Browser storage quota can be lower than the 32 MiB import/reload cap and must fit a recovery snapshot. Export JSON for portable backups.
++- Browser storage quota can be lower than the 48 MiB format cap and must accommodate old/current/new snapshots during save. Export JSON for portable backups. Format round trips at the sample ceiling do not benchmark maximum-map rendering.
++- Failed post-commit cleanup can leave resources/snapshots pending reclamation. Diagnostics are retained, but a failing status callback can prevent their UI publication. Disposal isolation covers listeners registered after ownership; Three r187 renderer geometry release is regression tested. Full shutdown/GPU exhaustion is not established by these tests. Concurrent saves across tabs are not coordinated, and explicit unconfirmed-snapshot recovery has no UI.
+ - WebGL context loss/out-of-memory cannot be made transactional by model tests; test on representative hardware.
+ - Paint, smooth/set-height tools, roads, water, general zones/object authoring, slope-aware placement, a complete asset registry, autosave/cloud sync, production/economy and multiplayer remain deferred.
+ - Persisted road/water/zone/instance fields are preserved by migration but are not authored/rendered by this milestone.
+diff --git a/docs/development/NOVA_MAP_EDITOR_M5_NEW_MAP_SPEC.md b/docs/development/NOVA_MAP_EDITOR_M5_NEW_MAP_SPEC.md
+index b91f5751478a409cea9d7837aa65b806d8e46937..91eefa86fa4782f8a0e8850a60e3e9e650069db7 100644
+--- a/docs/development/NOVA_MAP_EDITOR_M5_NEW_MAP_SPEC.md
++++ b/docs/development/NOVA_MAP_EDITOR_M5_NEW_MAP_SPEC.md
+@@ -52,7 +52,7 @@ Each polygon is an ordered array of at least three finite `{x,z}` points in worl
+ 
+ Schema V2 stores both fields at the top level. Safety budgets: at most 64 polygons, 256 vertices per ring and 1,024 total vertices. No epsilon enlarges construction permissions; coverage is exact over the stored finite binary64 coordinates.
+ 
+-For existing schema-v1 documents, migration creates a single rectangular buildable polygon equal to the map bounds and an empty restricted list. The migration must not mutate the original input.
++For accepted schema-v1 documents, migration creates a single rectangular buildable polygon equal to the map bounds and an empty restricted list, preserving the original fields without mutating input. Preflight includes prospective V2 permission fields and timestamp headroom; an over-budget legacy document is rejected unchanged with guidance to shorten metadata in a copy.
+ 
+ ## Placement rule
+ 
+@@ -70,9 +70,11 @@ Crossing an individual source-polygon edge is allowed if other permitted polygon
+ ## Saving and runtime replacement
+ 
+ - Dimension/sample limits remain 2,048 m per axis and 4,194,304 samples. The UI warns above the default sample count; maximum dimensions are not claimed mobile-safe.
++- Compact deterministic JSON uses one 48 MiB payload cap across export/import/save reload. The 1 MiB non-terrain budget includes extended ISO timestamp headroom; conservative int16/paint reservation covers terrain growth. Limit options cannot raise hard ceilings; malformed options, sparse arrays and non-JSON programmatic data are rejected. Browser quota is separate and may reject saving a valid map without damaging earlier valid saves.
+ - New Map retains the legacy surrounding environment with document-driven bounds. The default fixture preserves its existing buffers and behavior.
+-- Import and creation prepare detached document/geometry, construction grid, camera, lighting and fog before a coordinated commit. Failures preserve active resources and state. Terrain history and runtime construction reset only after successful activation.
+-- Save writes a fresh immutable snapshot and commits the active manifest last. Restart loads the last successfully saved active map, with prior-save/legacy fallback on corruption. Quota failure preserves the prior save and dirty state. No cloud sync or autosave is implied.
++- Import and creation prepare detached document/geometry, construction grid, camera, lighting and fog. All participants must activate before the commit point. Tested earlier failures restore old scene references/children and preserve tool/construction state; secondary rollback/cleanup failures are collected while other participants are still handled. After commit, core dirty/history/construction/interaction state resets before disposal. Detached construction cleanup and independent notifications/UI/render publication follow. Errors remain in `worldReplacementDiagnostics` and do not reverse activation; a failing status callback may prevent on-screen publication. Disposal isolation covers listeners registered after ownership through public listener APIs, with independent instanced attribute cleanup. It does not establish general shutdown or GPU-exhaustion recovery.
++- Camera viewport changes recalculate zoom ceilings in both views. A fitted map remains framed after landscape/portrait changes; an intentional close-up and pan target are preserved.
++- Save writes a fresh immutable snapshot, a backup predecessor pointer when present, the active manifest (commit point), then a sequenced commit record. Pre-commit quota failure preserves the prior valid save and dirty state; confirmation/cleanup failure after commit is a diagnostic for an already saved map. Recovery reads manifest/commit evidence and legacy data in descending known sequence without deleting data. Bare unconfirmed snapshots are retained and reported without automatic activation; there is no UI to browse/export them. Only older valid commit-record snapshots with two newer confirmed saves are pruned after confirmation. Unknown/corrupt/legacy/unrelated data remains, so retention can exceed two snapshots. No cloud sync, autosave or cross-tab writer coordination is implied.
+ 
+ ## Acceptance criteria
+ 
+diff --git a/docs/development/NOVA_MAP_EDITOR_M5_PR_DRAFT.md b/docs/development/NOVA_MAP_EDITOR_M5_PR_DRAFT.md
+index 000c4ff0ea24882c696816788e9ea09837e5a86b..697dcb1ebb7abb8d955bd6ccd69aacb358af203b 100644
+--- a/docs/development/NOVA_MAP_EDITOR_M5_PR_DRAFT.md
++++ b/docs/development/NOVA_MAP_EDITOR_M5_PR_DRAFT.md
+@@ -1,10 +1,12 @@
+ # Prepared M5 pull request
+ 
+-Publication status: blocked. Git has no configured commit author name/email, so the verified implementation could not be committed. The configured credential helper also did not provide GitHub API authentication. No preview branch or pull request was created. The implementation remains staged on `feature/nova-new-map-polygon-build-zones`.
++Publication status: awaiting explicit approval after remediation and a second audit. The historical author-identity/GitHub-authentication blockers are resolved; local author configuration and authenticated API access were verified. No implementation commit, preview branch or M5 pull request has been created. The original M5 staging is preserved; remediation changes remain unstaged for review on the same branch.
+ 
+-Intended head: `preview/nova-map-editor-m5` (create from the verified implementation commit).
+-Intended base: `feature/nova-new-map-polygon-build-zones` (remote documentation baseline `acf5980`).
+-Draft PR: yes. No merge or deployment.
++Intended head: `feature/nova-new-map-polygon-build-zones`.
++Intended base: `feature/nova-terrain-sculpting-history` (M4 `a41a697c47fedeaa0b3c26884e4147d10ad3afee`).
++Proposed draft PR only; no PR exists. No merge or deployment.
++
++Topology evidence: the M5 documentation HEAD `acf5980` is three M5-only commits ahead of M4 and zero behind. M4 PR #8 remains open against the editor-shell branch. Using M4 as this PR's base excludes M4 implementation commits; the three M5 specification/decision commits belong with this increment.
+ 
+ ## Title
+ 
+@@ -14,24 +16,29 @@ feat(editor): create maps with dimensions and freeform construction regions
+ 
+ Nova Map Editor can now create a flat map with chosen dimensions and multiple concave/disjoint buildable polygons plus restricted polygons. Users draw, close, select, move vertices, undo the last vertex, cancel, delete and clear draft polygons using mouse/touch controls, with a top-down permission preview and pre-allocation sample-budget feedback.
+ 
+-Schema V2 adds explicit permission polygons. V1 imports migrate without data loss to a full-map allowed rectangle and no restrictions. Every cell of a rotated workshop footprint is checked against the complete allowed union, including joint polygon coverage; allowed/map contact is inclusive, and restricted contact is forbidden. Preview and final placement use the same check.
++Schema V2 adds explicit permission polygons. Accepted V1 imports migrate without data loss to a full-map allowed rectangle and no restrictions; V1 preflight includes prospective V2 size and timestamp headroom, rejecting overflow unchanged. Every cell of a rotated workshop footprint is checked against the complete allowed union, including joint polygon coverage; allowed/map contact is inclusive, and restricted contact is forbidden. Preview and final placement use the same check.
++
++Creation/import prepare detached world resources, construction grid, camera, lighting and fog. The commit point follows every participant's successful activation. Tested earlier attachment failures restore exact old scene ownership and associated state. Core dirty/history/construction/interaction state resets before old-resource disposal; cleanup and notifications run independently and retain diagnostics without reversing activation. A failing status callback can prevent on-screen publication. Public disposal-listener wrappers require ownership before external listeners, and instanced attributes are attempted independently. Camera limits track viewport changes. Surroundings adapt to dimensions; default terrain/colour/instance buffers remain unchanged.
+ 
+-Creation/import prepare detached world resources, construction grid, camera, lighting and fog before commit/rollback. Only successful activation clears terrain history and runtime buildings. Surroundings adapt to dimensions; the default terrain/colour/instance buffer signature remains unchanged. Saving commits an immutable snapshot before switching the active manifest and restores the last valid saved map on restart, with quota/corruption recovery.
++Compact deterministic JSON resolves the 1300 × 1300 self-import failure. A 48 MiB hard payload cap and 1 MiB non-terrain budget reserve worst-case elevation/paint growth and extended ISO timestamp headroom without relaxing dimension/sample ceilings. Invalid limit options, sparse arrays and non-JSON data are rejected. Browser saves write snapshot, backup predecessor pointer, active manifest (commit), then a sequenced commit record. Recovery uses confirmed evidence; bare snapshots remain inert and retained. Only older valid commit-record snapshots with two newer confirmed saves can be pruned after confirmation; corrupt/unconfirmed/legacy data can exceed two snapshots. Pre-commit quota failure preserves the earlier valid save and dirty state; confirmation failure is a diagnostic for an already saved map. Actual localStorage quota can reject a format-valid map.
+ 
+ Validation:
+ 
+-- `npm.cmd run test:world`: 47 passed, 0 failed/skipped.
++- Fresh Round 3 final verification (2026-12-12): corrected storage filter 2/2, `npm.cmd run test:world` 78/78 and separate `round3-reliability.test.ts` 15/15; 0 failed/cancelled/skipped.
+ - `npm.cmd run typecheck`: passed.
+-- `npm.cmd run build`: passed; 634.36 kB JavaScript / 162.10 kB gzip. Existing >500 kB chunk warning remains visible.
++- `npm.cmd run build`: passed; 39 modules, JS 642.64 kB / 164.72 kB gzip; existing >500 kB chunk warning remains visible.
+ - `git diff --check` and browser QA script syntax check: passed.
+-- `tests/browser/m5-browser-qa.js`: all checks passed at 390×844, 844×390, 768×1024 and 1280×800. Synthetic mouse/touch drawing, multi-touch suppression, editing/clear/delete/cancel controls, 500×400 creation, permission queries and failed replacement are covered.
+-- Production-browser startup, editor entry and 500×400 creation/edge permission checks passed without observed console errors. Development-browser save/reload restored the same map ID and polygons.
++- `tests/browser/m5-browser-qa.js`: all checks passed at 390×844, 844×390, 768×1024 and 1280×800. Covers synthetic mouse/touch drawing, editing controls, 500×400 creation, permissions, attachment rollback, cleanup/state reset, real iframe orientation changes and JSON round trips.
++- `runM5BrowserStorageQA()`: real localStorage with an isolated temporary namespace passed reload/recovery, retention and injected quota errors at snapshot/backup/manifest writes; application saves were left unchanged. No uncaught development-browser errors observed; injected cleanup warnings are expected.
++- `runM5Round3QA()`: all six modes passed, covering independent/multiple notifications, core state before cleanup, metadata-boundary terrain editing and actual renderer geometry disposal. Browser harness realm mismatches were corrected, then the full related browser suite reran successfully.
++- Final production-preview startup/editor/form creation of a whole-map 500×400 map and edge permissions passed without observed console errors. Physical-device and maximum-map performance remain unverified.
+ 
+ Limitations:
+ 
+ - Physical-device finger input, sustained memory/thermal behavior and frame-time percentiles remain unverified. Maximum dimensions are not claimed mobile-safe.
+ - Terrain remains unchunked; whole-mesh normals at stroke end, synchronous JSON and peak replacement memory remain costs. Storage quota can be smaller than the JSON import limit and must accommodate snapshots.
+ - GPU context-loss/out-of-memory recovery is not established by model failure injection.
++- Sample-ceiling JSON model round trips are not rendering/memory/mobile benchmarks. Old manifest chronology can be incomplete; simultaneous cross-tab writers remain uncoordinated. Unconfirmed snapshots have no recovery browser UI. Public disposal-listener isolation covers listeners added after ownership; the actual renderer geometry test does not prove every constructor/shutdown failure or full GPU-memory release. Captured-write interruption tests do not kill a browser process or establish power-loss durability. Real storage quota exhaustion was not forced.
+ - Runtime workshops are not serialized and use Y=0 placement. Roads, water, paint, general zones/object authoring and slope-aware construction remain deferred.
+ 
+ Full evidence and architecture rationale: `docs/development/NOVA_MAP_EDITOR_M5_REPORT.md`. Approved boundary/scope decisions are recorded in ADR-009, renumbered from the duplicate ADR-008.
+diff --git a/docs/development/NOVA_MAP_EDITOR_M5_REPORT.md b/docs/development/NOVA_MAP_EDITOR_M5_REPORT.md
+index b2ffd9edc54b750d17efe3f81709631e18a46398..16523187a79f31ab7e1297939a15209af8991c03 100644
+--- a/docs/development/NOVA_MAP_EDITOR_M5_REPORT.md
++++ b/docs/development/NOVA_MAP_EDITOR_M5_REPORT.md
+@@ -1,10 +1,10 @@
+ # M5 implementation and verification
+ 
+-Status: implemented and locally verified on `feature/nova-new-map-polygon-build-zones`. Physical-device acceptance remains outstanding. No deployment or merge.
++Status: Round 3 final verification completed on `feature/nova-new-map-polygon-build-zones` (2026-12-12); current results are in the Round 3 section below. Earlier stage/remediation results are historical and are not evidence for this run. Physical-device acceptance remains outstanding. No commit, push, branch change, staging change, PR, merge or deployment was performed during final verification.
+ 
+ ## Contracts and geometry
+ 
+-- V2 adds top-level `buildableAreas` and `restrictedAreas`; V1 is validated and migrated without mutating its input or dropping legacy fields.
++- V2 adds top-level `buildableAreas` and `restrictedAreas`; accepted V1 input migrates without mutation or dropped legacy fields. V1 preflight includes prospective V2 size and timestamp headroom; over-budget input is rejected unchanged.
+ - Permitted boundaries are inclusive for fully contained cells. Any restricted boundary contact is forbidden.
+ - Dimension/sample limits remain 2,048 m per axis and 4,194,304 samples, checked before terrain allocation.
+ - Geometry safety limits are 64 total polygons, 256 vertices per polygon and 1,024 total vertices. Polygons must be simple, non-zero-area rings without repeated adjacent/closing vertices or overlapping adjacent edges.
+@@ -12,7 +12,7 @@ Status: implemented and locally verified on `feature/nova-new-map-polygon-build-
+ - Convex full-containment avoids arrangement work. Derived cell-query caching is lazy and capped at 65,536 entries. Source polygons remain canonical; caches are not serialized.
+ - Terrain and polygon complexity limits do not establish mobile-safe performance. Boundary queries have quadratic event construction; physical-device profiling remains required.
+ 
+-## Stage verification
++## Historical stage verification
+ 
+ 1. Contracts/migration/limits: 15 Node tests passed; TypeScript passed; diff reviewed.
+ 2. Independent geometry: 23 Node tests passed; TypeScript passed; diff reviewed. Tests include exact seams, tiny gaps, concavity, holes in a polygon union, contained restrictions, contact, winding and a deterministic independent rectangle-union oracle.
+@@ -20,11 +20,11 @@ Status: implemented and locally verified on `feature/nova-new-map-polygon-build-
+ 4. Runtime/persistence: 42 tests passed; TypeScript passed; diff reviewed. Two-phase activation rolls world/camera/grid back on injected failure; state reset follows successful commit. Last-save snapshot/manifest writes, corruption recovery and quota failures are tested. Direct synthetic event tests cover history bounds, undo/redo, cancellation, placement and camera handoff. Default geometry/colour/instance signature remains `edd8a96f1036a3ed3b4e8880a824df587b40d832a9783461d3a8e07304156c7f` (captured before perimeter adaptation).
+ 5. Drawing workflow: 45 tests passed; TypeScript passed; diff reviewed. In-app Chromium verification created and restored a 500×400 map with an L-shaped region, disjoint region and restriction. Actual button/form actions and synthetic mouse/touch drawing/drag sequences were used. Invalid drag/self-intersection/oversize dimensions and multi-touch vertex suppression passed. Runtime failed replacement preserved active references. Same-origin iframe viewports exercised 390×844, 844×390, 768×1024 and 1280×800 CSS media-query layouts (48px buttons, no horizontal overflow/body scroll, drawing `touch-action:none`). This is viewport/synthetic-event verification, not physical-device emulation or finger testing.
+ 
+-Browser saves retain current and previous immutable snapshots. The manifest is written last; failed snapshot/backup/manifest writes leave the prior committed pointer unchanged. Recovery reads current, previous, backup manifest, then the legacy default key, without deleting corrupt data. Retaining a recovery snapshot increases quota requirements; save failures remain visible and leave the active in-memory world dirty. GPU context loss/out-of-memory cannot be proven recoverable by model tests.
++The stage-era snapshot/manifest recovery policy was revised in Round 3. The current policy uses manifest/commit evidence, retains uncertain snapshots without automatic activation, and separates pre-commit write failures from post-commit confirmation diagnostics; see the current section below and `../WORLD_DOCUMENT_FORMAT.md`. Read recovery never deletes data. GPU context loss/out-of-memory cannot be proven recoverable by model tests.
+ 
+ Physical-device touch/performance testing has not been performed. Desktop browser QA is recorded above; final production verification is recorded below.
+ 
+-## Final verification (2026-12-11)
++## Historical pre-audit verification (2026-12-11)
+ 
+ Environment: Windows, Node v24.20.0, npm 11.19.0, installed lockfile dependencies via `npm.cmd ci`; in-app Chromium for browser checks.
+ 
+@@ -43,11 +43,83 @@ Environment: Windows, Node v24.20.0, npm 11.19.0, installed lockfile dependencie
+ - Real-finger input on physical devices, iOS Safari/Android browser interception, sustained memory/thermal behavior and frame-time percentiles are unverified. No 60 FPS or mobile-safe maximum-size claim.
+ - Largest permitted maps are not benchmarked. The unchunked terrain, whole-mesh normal recomputation, synchronous JSON and peak old/new resource memory remain costs. Permission arrangement queries are exact but can be expensive for complex boundaries.
+ - Model/injected-failure tests do not establish recovery from GPU context loss or browser process termination during memory exhaustion.
+-- localStorage quota can be lower than the 32 MiB import/save reload cap; snapshots also need temporary/recovery space. Failures are reported and prior saves retained; export JSON remains the portable backup.
++- localStorage quota can be lower than the revised 48 MiB format cap; snapshots also need temporary/recovery space. Failures are reported and prior saves retained; compact JSON exports remain loadable within the shared budget. A format-valid map is not guaranteed to fit browser quota.
+ - Canvas drawing has touch-sized controls and keyboard-accessible surrounding forms, but vertex drawing itself is pointer-driven. Full accessibility work remains M6.
+ - Runtime workshops are not serialized and still use Y=0 placement; slope-aware construction and general composition authoring remain deferred.
+ - Historical M1–M4 CI records are retained as historical evidence. This report records local/browser verification of M5; new remote CI must be observed separately.
+ 
+-## Preview publication blocker
++## Historical publication blockers — resolved
+ 
+-After all checks passed, `git commit` failed with `Author identity unknown`: this checkout has no configured author name/email. No identity was invented or written into Git configuration. The configured credential helper also did not provide GitHub API authentication in a noninteractive check; no credentials were printed. No commit, preview branch, PR or remote CI run was created. Verified changes remain staged on the requested implementation branch. The intended head/base, title and complete review description are prepared in `NOVA_MAP_EDITOR_M5_PR_DRAFT.md` for publication once author identity and GitHub authentication are available.
++Before this audit, an attempted commit failed with `Author identity unknown` and noninteractive API authentication was unavailable. Those blockers were subsequently resolved by the user. Remediation verified repository-local author configuration and authenticated GitHub API access. No implementation commit, preview branch, PR, remote M5 CI run or deployment was created. Publication still requires explicit authorization; the corrected draft uses head `feature/nova-new-map-polygon-build-zones` and M4 base `feature/nova-terrain-sculpting-history`.
++
++## Historical audit remediation (2026-12-11)
++
++The transaction, listener adapter and retention descriptions in this historical section describe the earlier remediation. The Round 3 section and current format specification supersede them for the present implementation.
++
++Pre-edit evidence: branch `feature/nova-new-map-polygon-build-zones`, HEAD `acf5980615749faddc0c0e5cc9a0551bb0f9c450`; 56 staged files, +2,454/−373 lines; no unstaged/untracked files. Original index listing digest: `44befd5be8724b521147f43e576e12c7dcea5aec`; index tree `c18dd8b3f57e4be500aa5844774030ca2c28541c`. The index is preserved, and remediation edits are unstaged for review. No Git history/branch mutation or publication is part of remediation.
++
++The five initial regression failures reproduced the audit before fixes: the 1300 × 1300 export-size mismatch, partial scene attachment, disposal-after-activation reporting, orientation framing, and recovery retention.
++
++- **JSON budget:** formatted numeric arrays caused the 33,825,013-byte export to exceed the old 33,554,432-byte loader cap. Compact deterministic JSON reduces this fixture to 6,766,299 bytes. The shared 48 MiB cap with 1 MiB non-terrain budget reserves 7 bytes per int16 sample + 4 per paint index; even `11 × 4,194,304 + 1 MiB` fits. This preserves existing dimension/sample caps and capacity after sculpting. Factories/validators, serialization, file import and storage use compatible policy. Unsupported metadata is rejected, not truncated. Quota errors remain separate and preserve prior saves. Tests cover the audited fixture and worst-case encoded int16/paint data at 2047 × 2047 through serialization/import and memory-backed browser-store reload; these are format tests, not maximum-map benchmarks.
++- **Transactions:** the old active pointer/commit flag changed after fallible scene attachment, and cleanup exceptions escaped after activation. World/grid now snapshot exact scene ownership, attach candidates before replacing active references, and restore old parent/child arrays without replaying throwing listeners. The transaction commits only after all participant activations succeed. Rollback/cleanup attempt every participant despite secondary errors. After commit, cleanup errors are diagnostics and state reset still runs. All resource types are attempted; the scoped Three r187 adapter runs every dispose listener even when an earlier one throws, so renderer-like release callbacks are not skipped. Tests inject first/second attachment, removal, grid, multiple disposal and secondary rollback errors, checking old-state preservation or committed history/occupancy/workshop reset.
++- **Camera:** resize previously updated aspect without recomputing its fit-dependent maximum. Every viewport change recalculates limits; fitted framing is retained and intentional close-ups/pan targets remain. Tests cover 844×390 → 390×844 and back in both views, corner projection, maximum zoom and close-up preservation.
++- **Retention:** saving previously used only the primary manifest to select/clean its predecessor; recovery via backup left orphan snapshots. Both reads and saves now use primary current/previous, backup pointers, owned-snapshot salvage, then legacy recovery. Save retains current + that exact valid predecessor, pruning only after manifest commit. No pre-commit quota cleanup; no legacy/unrelated deletion. With no valid predecessor, old data is kept until a later successful save. Cleanup errors can leave extras. Orphan chronology may be uncertain, and simultaneous cross-tab writers remain uncoordinated.
++- **Documentation/topology:** current author/authentication blockers are resolved; history is retained above. The M5 PR head is the existing M5 branch and base is M4 `a41a697` (`feature/nova-terrain-sculpting-history`), excluding M4's six implementation commits from the M5 review. No preview branch or PR exists.
++
++Browser verification reran the expanded `runM5BrowserQA()` at 390×844, 844×390, 768×1024 and 1280×800. All passed, including synthetic drawing, Game-level attachment rollback, cleanup/state reset, actual iframe resize and JSON round trip. `runM5BrowserStorageQA()` passed using real localStorage in an isolated temporary namespace, with missing/corrupt manifests, two-snapshot retention and injected quota errors at every write. Test keys were removed and app saves were untouched. No uncaught development-browser errors were observed; one deliberate cleanup warning per viewport was expected (four in a complete run).
++
++Final verification on Windows / Node v24.20.0 / npm 11.19.0:
++
++- `npm.cmd run test:world`: **63 passed, 0 failed/skipped**, including all 16 added Node regressions. The sample-ceiling test uses memory-backed storage, not actual localStorage quota.
++- `npm.cmd run typecheck`: passed. Application source is typechecked; Node executes tests without typechecking them.
++- `npm.cmd run build`: passed; 37 modules, JS **637.63 kB / 163.19 kB gzip**, CSS **10.11 kB / 2.67 kB gzip**. Existing >500 kB warning retained. No dependencies or npm scripts changed during remediation.
++- `node --check tests/browser/m5-browser-qa.js`, `git diff --check` and staged whitespace checks: passed.
++- Final expanded development-browser viewport suite and isolated storage suite passed. Production preview on port 4174 passed startup, editor entry, actual form/button creation of a whole-map 500×400 document, edge-cell permissions and empty history/construction state; no console errors observed. The production flow did not save browser data.
++- Original staged tree and index digest remain unchanged; all remediation files are intentionally unstaged, including the two new modules/tests. HEAD/branch remain the recorded pre-edit values.
++
++Physical-device input, maximum-map rendering, sustained memory/thermal behavior, frame-time percentiles, GPU exhaustion/context loss and cross-tab save races remain unverified. No 60 FPS or mobile-safe maximum-size claim. Recommendation for this remediation: ready for a second audit; no commit/publication authorization is implied.
++
++## Round 3 final verification (2026-12-12)
++
++This run used the current working tree on Windows, Node v24.20.0 and npm 11.19.0, with installed dependencies. `npm.ps1` was blocked by PowerShell execution policy; commands used `npm.cmd` without changing policy. In-app Chromium reported Chrome 152.0.7977.167, WebGL 2.0, ANGLE/Intel HD Graphics via Direct3D11, DPR 1. This is desktop synthetic-input verification, not physical-device testing. No earlier pass result was reused.
++
++| Check executed in this run | Inspected result |
++| --- | --- |
++| Storage name filter: `missing/corrupt snapshots and manifest\|legacy recovery remains` | 2 passed, 0 failed/cancelled/skipped; 358.8121 ms |
++| `npm.cmd run test:world` | 78 passed, 0 failed/cancelled/skipped; 28,804.0606 ms, including size-ceiling round trips and all Round 3 regressions |
++| `node --experimental-strip-types --test tests/world/round3-reliability.test.ts` | 15 passed, 0 failed/cancelled/skipped; 1,993.8745 ms |
++| `runM5Round3QA()` after test-harness correction | All 6 modes passed; 5,269.9 ms |
++| Complete related browser rerun: `runM5BrowserQA()` | All checks passed at 390×844, 844×390, 768×1024 and 1280×800; 16,851.4 ms |
++| Complete related browser rerun: `runM5BrowserStorageQA()` | Real namespaced localStorage recovery/retention and injected snapshot/backup/manifest quota checks passed; 50.7 ms |
++| Complete related browser rerun: `runM5Round3QA()` | `history`, `construction`, `publication`, `multiple`, `metadata`, `renderer` all passed; 5,811.2 ms |
++| `npm.cmd run typecheck` | Exit 0 (`tsc --noEmit`; application source, not Node test typechecking) |
++| `npm.cmd run build` | Exit 0, Vite 8.4.2, 39 modules, 5.07 s; JS 642.64 kB / 164.72 kB gzip; CSS 10.11 kB / 2.67 kB gzip; HTML 6.74 kB / 2.15 kB gzip |
++| Production preview on port 4176 | Startup/editor entry and actual form/button creation of a whole-map 500×400 map passed; all four edge cells allowed, outside cell rejected, dirty true, empty history and zero workshops; no console warnings/errors; localStorage unchanged |
++
++The >500 kB production chunk warning remains; no limit was raised and no dependency was added. Browser-script syntax and Git whitespace/integrity results are recorded in the final repository check below.
++
++### Failures found and necessary correction
++
++The first actual Round 3 browser run failed before the history scenario could exercise replacement: the parent-created document had a foreign `Object.prototype` and the iframe validator correctly rejected it as non-plain data in that realm. An independent browser probe showed identical JSON, local validation success, foreign validation failure, and success after cloning in the receiving realm. After correcting JSON transfers, the renderer scenario exposed the same harness mistake for Three.js typed arrays: a mesh allocated in the parent was rejected by the iframe renderer's buffer-format checks.
++
++Only `tests/browser/m5-browser-qa.js` was corrected: clone JSON in the receiving realm; create Three.js resources and use ownership helpers in the renderer's iframe. The same correction covers the related viewport tests and their export check. Application code was not changed, and validation was not relaxed. A Vite reload also cleared temporary page evidence during the first rerun; that interrupted evidence was discarded, the page was inspected, and the corrected test and complete related browser suite were rerun successfully. The final full development suite had no error-level/uncaught console entries; expected injected diagnostic warnings were observed (four viewport cases and four Round 3 notification cases per full run, plus four from the separate successful Round 3 rerun). All iframes were removed. Exact localStorage key/value comparison before/after passed, with no QA namespace keys remaining.
++
++### Verified behavior and its boundaries
++
++- **World replacement:** commit follows all participant activations. Core dirty/render-needed, terrain history/pending state and construction occupancy/selection/pointer reset, workshop detachment and interaction state occur before old-resource disposal. Participant disposal, detached construction disposal, history/construction notifications, build controls, status and render invalidation are then attempted independently. Single and multiple callback failures retain diagnostics and return successful activation; a failing status callback is not guaranteed to publish a message. Tested pre-commit failures preserve the old state, including rollback of a reparented candidate.
++- **JSON/migration:** hard limits remain 48 MiB UTF-8, 1 MiB auxiliary data including 27-character ASCII ISO timestamp headroom, 2,048 m per axis and 4,194,304 samples. Invalid/non-finite options cannot disable ceilings. Sparse/malformed JSON data never reaches storage in the regressions. Unicode and one-byte boundaries, repeated ordinary timestamp edits, migrated V1 headroom/field preservation and unchanged rejected input pass. The browser metadata-boundary scenario performs a real synthetic terrain stroke then serialization/import. Sample-ceiling tests use memory-backed storage and do not measure rendering or real storage quota.
++- **Snapshot/recovery:** snapshot → backup predecessor pointer → active manifest (commit) → sequenced commit record. Recovery uses manifest/commit evidence and legacy data ordered by known sequence; damaged manifests can recover newer confirmed records. Snapshot-only data stays inert and retained. Confirmation quota is a post-commit diagnostic and skips pruning; pre-commit quota failures preserve the earlier valid save. The Node interruption test restarts from captured bytes after each of the four writes; no browser process was killed. Old unconfirmed/corrupt/legacy/unrelated data is never automatically pruned. Only older valid commit-record snapshots with two newer confirmed saves are eligible after confirmation. Normal confirmed retention is two; uncertain data or cleanup failures can exceed two and consume quota. No UI for browsing/exporting unconfirmed snapshots or cross-tab coordination is implemented.
++- **Three.js ownership:** public listener registration wrappers preserve identity without replacing `dispatchEvent` or using private dispatcher arrays. Isolation requires ownership before external listeners; instanced matrix/color/morph cleanup is attempted separately, with geometry/materials released by their owners. Tests verify partial terrain allocation cleanup, later listeners after failures, nested instance cleanup and actual renderer geometry-count decrement. They do not establish every constructor/shutdown failure, full GPU-memory reclamation or recovery from GPU exhaustion/context loss.
++
++Current format, architecture, README, M5 contract, ADR-009, handoff, local PR draft, roadmap, test report and task log were reconciled after these checks. Historical counts/builds remain labelled historical. No new product behavior or broader recovery guarantee was introduced.
++
++### Final repository check
++
++- Branch remained `feature/nova-new-map-polygon-build-zones`; HEAD remained `acf5980615749faddc0c0e5cc9a0551bb0f9c450`.
++- Staged and unstaged diffs were inspected separately, including existing untracked source/tests. The staged snapshot remains the original 56-file change (+2,454/−373). Working tree: 31 tracked unstaged files and 5 untracked files (36 paths outside staging). The only implementation-adjacent edit made during this final-verification run was the browser test correction; other runtime/remediation changes predated it.
++- `node --check tests/browser/m5-browser-qa.js`, `git diff --check` and `git diff --cached --check` passed with exit 0. Git emitted existing LF→CRLF conversion notices; these were not whitespace-check failures, and line-ending configuration was not changed.
++- SHA-256 of `.git/index` before and after verification: `013D2CBCA82AA77386109C9775F9B7EC132B7C5F589BBEA3C805C975CE27D19F`, exactly the supplied reference.
++- Read-only comparison of the index against `c18dd8b3f57e4be500aa5844774030ca2c28541c` had zero differences. Independently hashing canonical Git tree bytes from the 82 stage-zero index entries produced that exact tree ID, without writing the index or Git objects.
++- All corrections and documentation remain unstaged. No commit, push, staging/unstaging, branch switch, PR, merge or deployment was performed. No unexpected Git difference was found.
++
++Evidence logs and the read-only tree verification script are retained outside the repository in `<USER_PROFILE>/AppData/Local/Temp/opencode/m5-round3-final-<SESSION_ID>/`. Desktop QA tabs were disposed/closed with localStorage unchanged. Physical-device input/performance, maximum-map rendering, sustained memory/thermal/frame-time behavior, real quota exhaustion, GPU context loss/exhaustion, cross-tab races, actual browser process termination/power-loss durability and complete exceptional shutdown remain unverified. This result prepares the current working tree for an independent audit; it does not authorize publication or claim device acceptance.
+diff --git a/docs/development/ROADMAP.md b/docs/development/ROADMAP.md
+index 825b46479921fdf2a622d2255d205be9171d7ee2..797eb8bdad7a1d614f19a3f4660c396667b5a7ca 100644
+--- a/docs/development/ROADMAP.md
++++ b/docs/development/ROADMAP.md
+@@ -74,6 +74,10 @@
+ 
+ M5 verification is recorded in `NOVA_MAP_EDITOR_M5_REPORT.md`. Composition authoring remains Phase 7 work; M5 no longer denotes that original delivery-plan scope. Local/browser checks do not establish mobile-safe maximum dimensions.
+ 
++The first final pre-commit audit returned NOT READY FOR COMMIT. Audit remediation covers JSON round-trip limits, transaction rollback/cleanup, orientation zoom ceilings and recovery snapshot retention; second audit is pending. Existing staged work is preserved and remediation edits remain unstaged. Proposed PR: existing M5 branch → `feature/nova-terrain-sculpting-history`; no PR or preview branch has been created.
++
++Round 3 final verification (2026-12-12) reran 78 world tests, the separate 15-test Round 3 suite, all three browser QA functions, typecheck and production build. Only browser-test realm handling and documentation required correction during final verification. Independent audit remains the next step; physical-device/max-map/GPU/cross-tab acceptance remains unverified. See the current M5 report for exact results and Git integrity evidence.
++
+ ## Delivery rule
+ 
+ Each phase should produce a testable increment. The full v1 toolset is the target, but do not implement every tool in one untestable change. Preserve the approved flat-plain map and the reviewed construction baseline. Do not merge branches without explicit approval.
+diff --git a/docs/development/TASK_LOG.md b/docs/development/TASK_LOG.md
+index 65b241b7371d8aa8b74445f7f57ed6d88a588ac5..60d530a7e4ae37f3b917171f85b293e61c8cf517 100644
+--- a/docs/development/TASK_LOG.md
++++ b/docs/development/TASK_LOG.md
+@@ -1,8 +1,8 @@
+ # Task Log
+ 
+ ## TFA-009 — M5 New Map and polygon buildability
+-- **Status:** Implemented and locally/browser-verified on `feature/nova-new-map-polygon-build-zones`; physical-device QA outstanding. Implementation approved after read-only audit. No merge/deployment.
+-- **Approved contract:** allowed boundaries inclusive for fully contained cells; restricted contact forbidden; V1 migrates losslessly to V2; default appearance preserved; surrounding environment adapts to dimensions; restore last successfully saved map safely.
++- **Status:** M5 Round 3 final verification completed on `feature/nova-new-map-polygon-build-zones` (2026-12-12); independent audit and physical-device acceptance remain outstanding. No commit/push/branch/staging/PR/merge/deployment operation during this verification.
++- **Approved contract:** allowed boundaries inclusive for fully contained cells; restricted contact forbidden; accepted V1 migrates losslessly to V2, with over-budget input rejected unchanged; default appearance preserved; surrounding environment adapts to dimensions; restore a valid confirmed save safely.
+ - **Stage 1:** Shared pre-allocation dimension/sample ceilings, V2 contracts/defaults, detached V1 migration, and regression tests. Geometry, construction, transactional runtime replacement and UI follow as independently verified stages.
+ - **Stage 1 verification:** `npm.cmd ci` succeeded; all 15 world tests passed; `npm.cmd run typecheck` and `git diff --check` passed. Reviewed tracked diff and added modules/tests. Existing same-size runtime replacement is intentionally unchanged until the transaction stage. Installation reported an HTTP npm-registry configuration warning; no npm configuration was changed.
+ - **Stage 2:** Renderer-independent polygon validation and complete-cell union coverage implemented and independently tested. Exact rational vertical decomposition over stored binary64 coordinates handles overlapping regions, concavity and narrow gaps without epsilon-based permission expansion. Convex containment is a safe fast path; lazy permission caching is bounded.
+@@ -13,10 +13,14 @@
+ - **Stage 4 verification:** All 42 tests, typecheck and diff checks passed. Reviewed full accumulated source changes and new test/modules. Injected commit failure restores prior world/camera and preserves construction; invalid imports preserve terrain/history; quota failures at every storage write preserve prior save. Direct event tests cover brush undo/redo/80-stroke bounds, second-pointer rollback, construction preview/commit agreement, shortcuts, cancellation and camera gesture handoff. Default geometry/colour/instance SHA-256 exactly matches pre-adaptation M4 signature. Physical-device performance, GPU allocation failure and browser UI remain unverified.
+ - **Stage 5:** Integrated New Map dialog and allocation-free draft model; name/dimension/sample feedback, mouse/touch polygon drawing, selection/vertex drag, undo/cancel/delete/clear, inclusive full-map shortcut, legend, safe creation and Fit Map control.
+ - **Stage 5 verification:** 45 tests, typecheck and diff checks passed. Browser created a 500 × 400 map with concave/disjoint/restricted polygons, rejected invalid vertex drag/self-crossing ring/unsafe dimensions, verified multi-touch does not place vertices, and restored the same map after save/reload. Failed runtime import preserved document/mesh/camera/dirty state. Responsive iframe viewports (390×844, 844×390, 768×1024, 1280×800) had no horizontal overflow, 48px buttons, no body scroll and `touch-action:none`. Screenshot review fixed short-desktop dialog sizing; landscape canvas sizing was also corrected. Physical-device gestures/performance remain unverified.
+-- **Stage 6/final verification:** `npm.cmd run test:world` passed all 47 tests (0 failed/skipped); `npm.cmd run typecheck`, `npm.cmd run build`, `node --check tests/browser/m5-browser-qa.js` and `git diff --check` passed. Expanded browser QA passed all four viewport sizes; production browser startup/editor/500×400 creation/edge permissions passed with no observed console errors. Build: 36 modules, JS 634.36 kB / 162.10 kB gzip; >500 kB warning retained. Complete implementation/docs/tests diff reviewed. CI filters now cover implementation/preview branches; no remote CI claim until observed.
++- **Stage 6/historical pre-audit verification:** `npm.cmd run test:world` passed all 47 tests (0 failed/skipped); `npm.cmd run typecheck`, `npm.cmd run build`, `node --check tests/browser/m5-browser-qa.js` and `git diff --check` passed. Expanded browser QA passed all four viewport sizes; production browser startup/editor/500×400 creation/edge permissions passed with no observed console errors. Build: 36 modules, JS 634.36 kB / 162.10 kB gzip; >500 kB warning retained. Complete implementation/docs/tests diff reviewed. CI filters now cover implementation/preview branches; no remote CI claim until observed.
+ - **Documentation:** README, format V2, architecture, default-map scope, milestone roadmap/handoff/test report and approved decisions updated. Duplicate new-map ADR renumbered ADR-009. New dependencies: none. Browser storage requires recovery-snapshot space; largest-map/GPU failure/physical-device performance remain unverified.
+-- **Preview blocker:** After verification, commit creation failed (`Author identity unknown`; no Git author name/email). Noninteractive GitHub API credential lookup was unavailable. No identity/configuration was guessed, no credentials printed, and no commit/preview branch/PR created. Verified implementation is staged; `NOVA_MAP_EDITOR_M5_PR_DRAFT.md` contains the prepared title, base/head and review description. Existing branches/PRs remain unmerged and no deployment was run.
++- **Historical publication blockers — resolved:** An earlier attempted commit failed (`Author identity unknown`) and API credential lookup was unavailable. The user subsequently completed local Git author setup and GitHub authentication, both reverified during remediation. Original M5 staging is preserved; fixes remain unstaged. No implementation commit/preview branch/PR was created. `NOVA_MAP_EDITOR_M5_PR_DRAFT.md` now uses the existing M5 head and M4 base; publication requires explicit approval.
+ - **Limits:** 2,048 m per axis and 4,194,304 samples remain safety ceilings, not mobile-performance guarantees. No roads/water/zones/general object-authoring work is included.
++- **Audit remediation:** Five initially failing regressions reproduced export-size mismatch, partial attachment rollback, disposal-after-activation, orientation zoom limits and orphan retention. Compact JSON/shared 48 MiB cap + 1 MiB non-terrain reservation, explicit transaction commit/secondary-error handling, isolated dispose listeners, viewport limit recalculation and recovery-aware post-commit pruning now address them. Worst-case sample-ceiling model round trips and isolated real-browser storage checks are format/recovery evidence, not physical-device or maximum-map performance tests. Full verification: see the remediation section of `NOVA_MAP_EDITOR_M5_REPORT.md`.
++- **Historical remediation verification:** 63 Node tests passed (0 failed/skipped), typecheck/build/syntax/diff checks passed. Expanded browser viewport + isolated real-storage QA passed; final production 500×400 creation/permissions passed with no observed console errors. Build: 37 modules, JS 637.63 kB / 163.19 kB gzip; existing chunk warning retained. Original index listing digest `44befd5be8724b521147f43e576e12c7dcea5aec` preserved and fixes left unstaged. No commit/push/branch/PR/deployment operations. These are historical results; see Round 3 below for the current run.
++- **Round 3 final verification:** First reran the two corrected storage tests (2/2), then the full world suite (78/78) and separate Round 3 suite (15/15), all with zero failed/cancelled/skipped. Browser execution found test-harness realm mismatches for JSON and Three.js typed arrays; only the harness was corrected. All four viewport cases, isolated real-storage QA and six Round 3 browser modes passed on complete rerun; localStorage unchanged, no final browser errors. Typecheck/build passed (39 modules, JS 642.64 kB / 164.72 kB gzip, existing chunk warning). Fresh production-preview form creation/edge/state checks passed. Current format/architecture/recovery/disposal policies and known limits were reconciled after verification. Detailed evidence: `NOVA_MAP_EDITOR_M5_REPORT.md`.
++- **Round 3 Git integrity:** Branch/HEAD unchanged. Separate staged/unstaged diff review and both whitespace checks passed. 56 staged files; 31 tracked unstaged + 5 untracked paths. Index SHA-256 remains `013D2CBCA82AA77386109C9775F9B7EC132B7C5F589BBEA3C805C975CE27D19F`; read-only comparison and independent tree hashing both match `c18dd8b3f57e4be500aa5844774030ca2c28541c`. All final-verification edits remain unstaged; no Git publication/history/index mutation occurred. Independent audit remains next; device/GPU/quota/process-termination/cross-tab limits remain recorded.
+ 
+ ## TFA-001 — Documentation baseline
+ - **Status:** Done
+diff --git a/docs/development/TEST_REPORTS.md b/docs/development/TEST_REPORTS.md
+index 4eb0fefefcdabbfd0c3ccf80456be2c906805f9a..be395727424750fa2db22e7f8c78bdd47e130588 100644
+--- a/docs/development/TEST_REPORTS.md
++++ b/docs/development/TEST_REPORTS.md
+@@ -1,5 +1,26 @@
+ # Test Reports
+ 
++## M5 — Round 3 final verification — 2026-12-12
++
++Current execution evidence: [Round 3 report](NOVA_MAP_EDITOR_M5_REPORT.md#round-3-final-verification-2026-12-12). Earlier results below are historical and were not reused.
++
++- First reran the two corrected storage tests: 2 passed. Full world suite: 78 passed, 0 failed/cancelled/skipped. Separate Round 3 suite: 15 passed, 0 failed/cancelled/skipped.
++- Actual browser execution exposed foreign-realm JSON prototypes, then foreign-realm Three.js typed arrays in the test harness. Only the browser tests were corrected, using receiving-realm clones and renderer-realm allocations. Corrected Round 3 and the entire related browser suite were rerun successfully.
++- `runM5BrowserQA()` passed all four viewport sizes; `runM5BrowserStorageQA()` passed using real isolated localStorage; `runM5Round3QA()` passed all six modes. No final error-level/uncaught browser entries; deliberately injected diagnostic warnings were expected. Exact localStorage before/after comparison passed and no QA keys/iframes remained.
++- Typecheck/build passed. Build: 39 modules, JS 642.64 kB / 164.72 kB gzip, CSS 10.11 kB / 2.67 kB gzip; existing >500 kB warning retained. Production preview on port 4176 passed actual form creation of a whole-map 500×400 map, edge permissions and empty history/construction, with no console warnings/errors and no saved-data changes.
++- Desktop Windows/Chrome 152/WebGL2 via ANGLE Intel graphics only. No physical-device, maximum-map rendering, sustained thermal/frame-time, browser process-termination, real quota-exhaustion or cross-tab acceptance claim. Storage interruption is tested from captured in-memory bytes. See the report for ownership/notification/recovery boundaries.
++- Browser-script syntax and both Git whitespace checks passed. Branch/HEAD unchanged; 56 staged files and 31 tracked unstaged + 5 untracked paths. Index SHA-256 exactly matches `013D2CBCA82AA77386109C9775F9B7EC132B7C5F589BBEA3C805C975CE27D19F`; staged tree comparison and independent read-only tree hashing match `c18dd8b3f57e4be500aa5844774030ca2c28541c`. Final-verification edits remain unstaged; no commit/push/PR/merge/deployment.
++
++## M5 — Historical audit remediation — 2026-12-11
++
++See [the remediation evidence](NOVA_MAP_EDITOR_M5_REPORT.md) for root causes, regression cases and final automated results. The earlier 47-test evidence below is historical.
++
++- Five regression failures reproduced before implementation; added coverage includes audited/maximum-sample JSON round trips, attachment/removal rollback, secondary cleanup failures, dispose-listener isolation, active-world history/workshop consistency, orientation/zoom limits and recovery retention/quota behavior.
++- Full Node suite: **63 passed, 0 failed/skipped**. Typecheck, production build, browser script syntax and diff whitespace checks passed. Build: 37 modules, JS 637.63 kB / 163.19 kB gzip; >500 kB warning remains. No new dependencies.
++- Expanded development-browser QA passed at four viewport sizes, including Game-level injected failures and actual iframe orientation changes. Real localStorage tests passed in an isolated namespace; app saves were left unchanged. Expected injected cleanup warnings were observed; no uncaught browser errors.
++- Final production preview passed startup, editor entry, actual form/button creation of a whole-map 500×400 document and edge permissions with no console errors observed.
++- Physical-device input/performance and maximum-map rendering remain unverified. JSON sample-ceiling tests are format tests only. No publication or remote CI claim.
++
+ ## M5 — New Map and polygon buildability — 2026-12-11
+ 
+ See [the M5 report](NOVA_MAP_EDITOR_M5_REPORT.md) for staged test evidence, production build sizes, browser checks and limitations. Current verification supersedes the historical “construction unverified” state below for the covered local/synthetic checks. Physical-device performance and real-finger QA remain outstanding.
+diff --git a/src/editor/TerrainEditorSystem.ts b/src/editor/TerrainEditorSystem.ts
+index 6a733232573ec73f1497924a6093f09df4bad8ad..4b598288165408dc59362dcacf3fdb6aabd41d91 100644
+--- a/src/editor/TerrainEditorSystem.ts
++++ b/src/editor/TerrainEditorSystem.ts
+@@ -58,9 +58,12 @@ export class TerrainEditorSystem {
+ 
+   /** The old world has already been replaced. Never replay old pending sample indices. */
+   resetForWorldReplacement(): void {
+-    this.before.clear(); this.pointerId = null; this.last = null; this.clearHistory();
++    this.before.clear(); this.pointerId = null; this.last = null;
++    this.undoStack = []; this.redoStack = []; this.historySamples = 0;
+   }
+ 
++  notifyWorldReplacement(): void { this.historyChanged(); }
++
+   dispose(): void {
+     this.cancel(); this.canvas.removeEventListener('pointerdown', this.down); this.canvas.removeEventListener('pointermove', this.move);
+     window.removeEventListener('pointerup', this.up); window.removeEventListener('pointercancel', this.pointerCancel);
+diff --git a/src/game/CameraController.ts b/src/game/CameraController.ts
+index f0cd8f850c84246f07390eaec997b0680c51bb16..1724edf7d141f0cb466dedff2f5b9866a24f43ff 100644
+--- a/src/game/CameraController.ts
++++ b/src/game/CameraController.ts
+@@ -44,7 +44,10 @@ export class CameraController {
+   /** Called by the game whenever the viewport changes size. */
+   setViewport(width: number, height: number): void {
+     if (width <= 0 || height <= 0) return;
++    const oldFit = this.fittedHalfHeight();
++    const wasFramed = this.viewportInitialized && this.halfHeightTarget >= oldFit * .999;
+     this.aspect = width / height;
++    this.updateZoomLimit();
+     if (!this.viewportInitialized) {
+       // Default view: keep `fitWidth` metres of world width visible where the
+       // zoom limits allow, so portrait screens still frame the whole plot.
+@@ -57,6 +60,12 @@ export class CameraController {
+       this.halfHeight = fitted;
+       this.halfHeightTarget = fitted;
+       if (this.dimensions.width !== 256 || this.dimensions.depth !== 256) this.fitMap();
++    } else {
++      // Keep a fitted/zoomed-out map fully framed; leave intentional close-ups
++      // and pan targets alone. The ceiling always follows the new viewport.
++      const zoom = wasFramed ? Math.max(this.halfHeightTarget, this.fittedHalfHeight()) : this.halfHeightTarget;
++      this.setZoom(zoom);
++      if (wasFramed) this.halfHeight = this.halfHeightTarget;
+     }
+     this.applyProjection();
+   }
+@@ -74,7 +83,7 @@ export class CameraController {
+     const scale = Math.max(1, dimensions.width / WORLD.plotSize, dimensions.depth / WORLD.plotSize);
+     this.distance = Math.max(CAMERA.distance * scale, dimensions.maxElevation * 2);
+     this.camera.far = Math.max(CAMERA.far * scale, this.distance + dimensions.maxElevation * 2);
+-    this.maxHalfHeight = Math.max(CAMERA.zoom.maxHalfHeight * scale, this.fittedHalfHeight() * 1.15);
++    this.updateZoomLimit();
+     if (fit) this.fitMap();
+   }
+ 
+@@ -85,6 +94,11 @@ export class CameraController {
+       Math.sin(this.elevationTarget) * (sin * width + cos * depth) / 2) * 1.12;
+   }
+ 
++  private updateZoomLimit(): void {
++    const scale = Math.max(1, this.dimensions.width / WORLD.plotSize, this.dimensions.depth / WORLD.plotSize);
++    this.maxHalfHeight = Math.max(CAMERA.zoom.maxHalfHeight * scale, this.fittedHalfHeight() * 1.15);
++  }
++
+   fitMap(): void {
+     this.center.set(0, 0, 0); this.centerTarget.set(0, 0, 0);
+     this.maxHalfHeight = Math.max(this.maxHalfHeight, this.fittedHalfHeight() * 1.15);
+diff --git a/src/game/ConstructionSystem.ts b/src/game/ConstructionSystem.ts
+index 3c46fa00b129fe27092836a7ab0889020f0b6aa6..850ddc0531aebd1fddaf939d33fdbea92ba9122a 100644
+--- a/src/game/ConstructionSystem.ts
++++ b/src/game/ConstructionSystem.ts
+@@ -1,7 +1,7 @@
+ import * as THREE from 'three';
+ import type { World } from './World.ts';
+ import type { MapSize } from '../world/model/WorldCoordinates.ts';
+-import type { PreparedWorldChange } from './WorldReplacement.ts';
++import { disposeAll, disposeResource, ownResource, detachOwnedChild, prepareSceneSwap, type PreparedWorldChange } from './WorldReplacement.ts';
+ import {
+   cellKey,
+   checkPlacement,
+@@ -142,7 +142,7 @@ export class ConstructionSystem {
+     const y = 0.035;
+     for (let i = 0; i <= width; i++) positions.push(-width / 2 + i, y, -depth / 2, -width / 2 + i, y, depth / 2);
+     for (let j = 0; j <= depth; j++) positions.push(-width / 2, y, -depth / 2 + j, width / 2, y, -depth / 2 + j);
+-    const geometry = new THREE.BufferGeometry();
++    const geometry = ownResource(new THREE.BufferGeometry());
+     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+     const material = new THREE.LineBasicMaterial({
+       color: 0x33483b,
+@@ -150,6 +150,7 @@ export class ConstructionSystem {
+       opacity: 0.25,
+       depthWrite: false,
+     });
++    ownResource(material);
+     const lines = new THREE.LineSegments(geometry, material);
+     lines.name = 'build-grid-1m';
+     lines.frustumCulled = false;
+@@ -317,25 +318,32 @@ export class ConstructionSystem {
+     const previous = this.grid, next = this.createGrid(size);
+     next.visible = false;
+     let committed = false, disposed = false;
+-    const activate = (grid: THREE.LineSegments) => { this.group.remove(this.grid); this.grid = grid; this.group.add(grid); };
++    const scene = prepareSceneSwap(this.group, [previous], [next]);
+     return {
+-      commit: () => { activate(next); committed = true; },
+-      rollback: () => { if (committed) { activate(previous); committed = false; } },
+-      dispose: () => { if (!disposed) { const grid = committed ? previous : next; grid.geometry.dispose(); (grid.material as THREE.Material).dispose(); disposed = true; } },
++      commit: () => { scene.commit(); this.grid = next; committed = true; },
++      rollback: () => { this.grid = previous; committed = false; scene.rollback(); },
++      dispose: () => { if (!disposed) { disposed = true; const grid = committed ? previous : next;
++        disposeAll([() => disposeResource(grid.geometry), () => disposeResource(grid.material as THREE.Material)]); } },
+     };
+   }
+ 
+   /** Called only AFTER the complete world transaction succeeds. */
+-  resetForWorldReplacement(): void {
++  resetForWorldReplacement(): () => void {
+     this.buildMode = false; this.rotation = 0; this.grid.visible = false;
+     this.previewState = { anchor: null, valid: false }; this.preview.visible = false;
+     this.activePointers.clear(); this.activePlacementPointerId = null;
+-    this.clearSelection();
+-    for (const building of this.buildings) { this.group.remove(building.root); this.disposeBuilding(building); }
++    const outline = this.selectedOutline, buildings = [...this.buildings];
++    this.selected = null; this.selectedOutline = null;
++    const obsolete = [...buildings.map(building => building.root), ...(outline ? [outline] : [])];
++    // Detach before fallible disposal; logical state must match the committed map.
++    for (const child of obsolete) detachOwnedChild(child);
+     this.buildings.length = 0; this.placedMeshes.length = 0; this.occupied.clear();
+-    this.onInvalidate();
++    return () => disposeAll([...(outline ? [() => disposeResource(outline.geometry), () => disposeResource(outline.material as THREE.Material)] : []),
++      ...buildings.map(building => () => this.disposeBuilding(building))]);
+   }
+ 
++  notifyWorldReplacement(): void { this.onInvalidate(); }
++
+   private checkFootprint(anchor: GridCell, footprint: BuildingFootprint) {
+     return checkPlacement(anchor, footprint, this.occupied, {
+       ...this.world.document.dimensions, isCellBuildable: this.world.isCellBuildable,
+@@ -386,6 +394,11 @@ export class ConstructionSystem {
+     vent.position.set(-footprint.width * 0.2, 6.2, footprint.depth * 0.2);
+     vent.castShadow = true;
+     root.add(vent);
++    root.traverse(object => {
++      if (!(object instanceof THREE.Mesh)) return;
++      ownResource(object.geometry);
++      for (const material of Array.isArray(object.material) ? object.material : [object.material]) ownResource(material);
++    });
+     return root;
+   }
+ 
+@@ -401,6 +414,7 @@ export class ConstructionSystem {
+     this.clearSelection();
+     this.selected = building;
+     this.selectedOutline = new THREE.BoxHelper(building.root, 0xffd166);
++    ownResource(this.selectedOutline.geometry); ownResource(this.selectedOutline.material as THREE.Material);
+     this.selectedOutline.name = 'selected-building-outline';
+     this.group.add(this.selectedOutline);
+     this.onInvalidate();
+@@ -435,13 +449,15 @@ export class ConstructionSystem {
+   }
+ 
+   private disposeBuilding(building: PlacedBuilding): void {
++    const actions: (() => void)[] = [];
+     building.root.traverse((object) => {
+       const mesh = object as THREE.Mesh;
+       if (!mesh.isMesh) return;
+-      mesh.geometry.dispose();
++      actions.push(() => disposeResource(mesh.geometry));
+       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+-      for (const material of materials) material.dispose();
++      for (const material of materials) actions.push(() => disposeResource(material));
+     });
++    disposeAll(actions);
+   }
+ 
+   private onKeyDown = (event: KeyboardEvent): void => {
+diff --git a/src/game/Game.ts b/src/game/Game.ts
+index 212b5a0c74eb9ab7f1c30e69d8d86c8f88b17d88..066d3e6111a9fef7b8def1c0ffc55ff4d86e7bae 100644
+--- a/src/game/Game.ts
++++ b/src/game/Game.ts
+@@ -6,10 +6,11 @@ import { InputController } from './InputController';
+ import { createFlatPlainWorldDocument } from '../world/model/WorldDefaults.ts';
+ import { serializeWorldDocument } from '../world/serialization/WorldSerializer.ts';
+ import { loadWorldDocument } from '../world/serialization/WorldLoader.ts';
++import { MAX_WORLD_JSON_BYTES } from '../world/model/WorldLimits.ts';
+ import { TerrainEditorSystem } from '../editor/TerrainEditorSystem.ts';
+ import type { WorldDocument } from '../world/model/WorldDocument.ts';
+ import { restoreSavedWorld, saveActiveWorld } from '../world/serialization/BrowserWorldStore.ts';
+-import { commitWorldChanges, type PreparedWorldChange } from './WorldReplacement.ts';
++import { commitWorldChanges, collectDiagnostics, disposeWorldChanges, type PreparedWorldChange } from './WorldReplacement.ts';
+ import { NewMapController } from '../editor/NewMapController.ts';
+ import { Lighting } from './Lighting';
+ import { World } from './World';
+@@ -346,7 +347,11 @@ export class Game {
+   private readonly onTerrainUndo=():void=>{if(this.terrainEditor.undo())this.updateMapStatus('Last terrain stroke undone.');};private readonly onTerrainRedo=():void=>{if(this.terrainEditor.redo())this.updateMapStatus('Terrain stroke restored.');};
+   private readonly onBrushRadiusChange=():void=>{const value=Number(this.editorRadius?.value??6);this.terrainEditor.setRadius(value);const output=document.getElementById('brush-radius-value');if(output)output.textContent=value+' m';};private readonly onBrushStrengthChange=():void=>{const value=Number(this.editorStrength?.value??.4);this.terrainEditor.setStrength(value);const output=document.getElementById('brush-strength-value');if(output)output.textContent=value.toFixed(1)+' m';};
+   private readonly onEditorSave = (): void => {
+-    try { saveActiveWorld(localStorage, this.world.document); this.dirty = false; this.updateMapStatus('Saved in this browser; this map will restore on restart.'); }
++    try {
++      const result = saveActiveWorld(localStorage, this.world.document); this.dirty = false;
++      this.updateMapStatus(result.diagnostics.length ? 'Map saved. Recovery confirmation or cleanup reported errors; export a backup.' : 'Saved in this browser; this map will restore on restart.');
++      if (result.diagnostics.length) console.warn('Map committed with storage diagnostics.', result.diagnostics);
++    }
+     catch (error) { this.updateMapStatus(error instanceof Error ? error.message : 'Save failed; previous save is unchanged.'); }
+   };
+ 
+@@ -354,7 +359,7 @@ export class Game {
+   private readonly onEditorImport = async (): Promise<void> => {
+     const file = this.editorImport?.files?.[0]; if (!file) return;
+     try {
+-      if (file.size > 32 * 1024 * 1024) throw new Error('Map file exceeds 32 MiB.');
++      if (file.size > MAX_WORLD_JSON_BYTES) throw new Error('Map file exceeds 48 MiB.');
+       const document = loadWorldDocument(await file.text());
+       if (this.replaceActiveWorld(document)) this.updateMapStatus('Map imported. Save to restore it on restart.');
+     } catch (error) { this.updateMapStatus(error instanceof Error ? error.message : 'Map import failed; active map is unchanged.'); }
+@@ -362,6 +367,8 @@ export class Game {
+   };
+ 
+   get hasUnsavedChanges(): boolean { return this.dirty; }
++  private replacementDiagnostics: unknown[] = [];
++  get worldReplacementDiagnostics(): readonly unknown[] { return this.replacementDiagnostics; }
+ 
+   private updateMapStatus(message = 'Drag on the map to sculpt terrain.'): void {
+     const doc = this.world.document;
+@@ -388,16 +395,34 @@ export class Game {
+       changes.push(this.lighting.prepareWorldReplacement(document.dimensions));
+       const previousFog = this.scene.fog, nextFog = this.worldFog(document);
+       changes.push({ commit: () => { this.scene.fog = nextFog; }, rollback: () => { this.scene.fog = previousFog; }, dispose: () => {} });
+-    } catch (error) { for (const change of changes) change.dispose(); throw error; }
+-    commitWorldChanges(changes);
+-    this.terrainEditor.resetForWorldReplacement();
+-    this.construction.resetForWorldReplacement();
+-    if (this.buildToggle) { this.buildToggle.textContent = 'Build workshop'; this.buildToggle.setAttribute('aria-pressed', 'false'); }
+-    if (this.buildRotate) this.buildRotate.disabled = true;
+-    if (this.buildCancel) this.buildCancel.hidden = true;
++    } catch (error) {
++      const cleanup = disposeWorldChanges(changes);
++      if (cleanup.length) throw new AggregateError([error, ...cleanup], 'World preparation failed; candidate cleanup reported errors.');
++      throw error;
++    }
+     const editorOpen = !this.editorPanel?.hasAttribute('hidden');
+-    this.input.setPointerInputEnabled(!editorOpen); this.construction.setInteractionEnabled(!editorOpen);
+-    this.dirty = true; this.updateMapStatus('New active map. Save to restore it on restart.'); this.invalidateRender();
++    let cleanupConstruction = () => {};
++    const { cleanupErrors } = commitWorldChanges(changes, () => {
++      // No DOM, external callbacks, disposal or notifications in this core transition.
++      this.dirty = true; this.needsRender = true;
++      this.terrainEditor.resetForWorldReplacement();
++      cleanupConstruction = this.construction.resetForWorldReplacement();
++      this.input.setPointerInputEnabled(!editorOpen); this.construction.setInteractionEnabled(!editorOpen);
++    });
++    this.replacementDiagnostics = cleanupErrors;
++    collectDiagnostics([
++      cleanupConstruction,
++      () => this.terrainEditor.notifyWorldReplacement(),
++      () => this.construction.notifyWorldReplacement(),
++      () => {
++        if (this.buildToggle) { this.buildToggle.textContent = 'Build workshop'; this.buildToggle.setAttribute('aria-pressed', 'false'); }
++        if (this.buildRotate) this.buildRotate.disabled = true;
++        if (this.buildCancel) this.buildCancel.hidden = true;
++      },
++      () => this.updateMapStatus(cleanupErrors.length ? 'New map is active. Cleanup or notification errors were recorded; save or export this map.' : 'New active map. Save to restore it on restart.'),
++      () => this.invalidateRender(),
++    ], cleanupErrors);
++    if (cleanupErrors.length) collectDiagnostics([() => console.warn('World activation succeeded; cleanup/notification diagnostics:', cleanupErrors)], cleanupErrors);
+     return true;
+   }
+   private updateEditorViewButtons(): void {
+diff --git a/src/game/Perimeter.ts b/src/game/Perimeter.ts
+index dc5c3d59923eeb846e964a0317359ed95d05dcc9..4b96814d353164a629db723eccdb9236b3616ce7 100644
+--- a/src/game/Perimeter.ts
++++ b/src/game/Perimeter.ts
+@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+ import { SEED, WORLD } from './config.ts';
+ import { createRng, fbm2, hash2, hashString, smoothstep } from './random.ts';
+ import type { MapSize } from '../world/model/WorldCoordinates.ts';
++import { disposeAll, disposeResource, ownResource, ownInstancedMesh } from './WorldReplacement.ts';
+ 
+ /** Scatter placement rule for one decoration type. */
+ interface ScatterRule {
+@@ -89,6 +90,7 @@ export class Perimeter {
+     this.groundHalf = WORLD.groundHalf * Math.max(1, dimensions.width / WORLD.plotSize, dimensions.depth / WORLD.plotSize);
+     this.group.name = 'perimeter';
+ 
++    try {
+     this.groundGeometry = this.buildGroundGeometry();
+     const ground = new THREE.Mesh(this.groundGeometry, surfaceMaterial);
+     ground.name = 'perimeter-ground';
+@@ -103,6 +105,10 @@ export class Perimeter {
+     this.group.add(kerb);
+ 
+     this.addScatter(surfaceMaterial, instancedMaterial);
++    } catch (error) {
++      try { this.dispose(); } catch (cleanup) { throw new AggregateError([error, cleanup], 'Perimeter construction and cleanup failed.'); }
++      throw error;
++    }
+   }
+ 
+   /**
+@@ -140,9 +146,8 @@ export class Perimeter {
+   }
+ 
+   dispose(): void {
+-    this.groundGeometry.dispose();
+-    this.kerbGeometry.dispose();
+-    for (const mesh of this.instancedMeshes) { mesh.geometry.dispose(); mesh.dispose(); }
++    disposeAll([() => { if (this.groundGeometry) disposeResource(this.groundGeometry); }, () => { if (this.kerbGeometry) disposeResource(this.kerbGeometry); },
++      ...this.instancedMeshes.flatMap(mesh => [() => disposeResource(mesh.geometry), () => disposeResource(mesh)])]);
+   }
+ 
+   private boundaryDistance(x: number, z: number): number {
+@@ -161,9 +166,9 @@ export class Perimeter {
+     const size = this.groundHalf * 2;
+     // 14 m colour resolution keeps the apron tinting organic without
+     // meaningfully raising the vertex count (121 x 121 vertices).
+-    const geometry = new THREE.PlaneGeometry(size, size, 120, 120);
+-    geometry.rotateX(-Math.PI / 2);
+-    this.paintGround(geometry);
++    const geometry = ownResource(new THREE.PlaneGeometry(size, size, 120, 120));
++    try { geometry.rotateX(-Math.PI / 2); this.paintGround(geometry); }
++    catch (error) { disposeResource(geometry); throw error; }
+     return geometry;
+   }
+ 
+@@ -217,16 +222,17 @@ export class Perimeter {
+     const east = new THREE.BoxGeometry(width, height, short).translate(this.halfWidth + width / 2, 0.02, 0);
+     const west = new THREE.BoxGeometry(width, height, short).translate(-(this.halfWidth + width / 2), 0.02, 0);
+ 
+-    return mergeParts([north, south, east, west]);
++    return ownResource(mergeParts([north, south, east, west]));
+   }
+ 
+   private addScatter(surfaceMaterial: THREE.Material, instancedMaterial: THREE.Material): void {
+     for (const rule of SCATTER_RULES) {
+-      const geometry = buildDecorationGeometry(rule.key);
++      const geometry = ownResource(buildDecorationGeometry(rule.key));
+       const material = rule.kind === 'surface' ? surfaceMaterial : instancedMaterial;
+       const { matrices, tints } = this.scatter(rule);
+ 
+-      const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
++      const mesh = ownInstancedMesh(new THREE.InstancedMesh(geometry, material, matrices.length));
++      this.instancedMeshes.push(mesh);
+       mesh.name = `perimeter-${rule.key}`;
+       for (let i = 0; i < matrices.length; i++) {
+         mesh.setMatrixAt(i, matrices[i]);
+@@ -234,10 +240,10 @@ export class Perimeter {
+       }
+       mesh.instanceMatrix.needsUpdate = true;
+       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
++      ownInstancedMesh(mesh);
+       mesh.castShadow = rule.castShadow;
+       mesh.receiveShadow = true;
+       mesh.computeBoundingSphere(); // correct frustum culling for instanced bounds
+-      this.instancedMeshes.push(mesh);
+       this.group.add(mesh);
+     }
+   }
+diff --git a/src/game/Terrain.ts b/src/game/Terrain.ts
+index 523eb0f8c3933f653cbee3625c8f9ed0da8ee018..fd0480713057b112d8a271bc25bdf23a3ac60c08 100644
+--- a/src/game/Terrain.ts
++++ b/src/game/Terrain.ts
+@@ -1,16 +1,27 @@
+ import * as THREE from 'three';
+ import type { WorldDocument } from '../world/model/WorldDocument.ts';
+ import { fbm2, hash2, smoothstep } from './random.ts';
++import { disposeResource, ownResource } from './WorldReplacement.ts';
+ export class Terrain{
+  readonly mesh:THREE.Mesh;private readonly geometry:THREE.PlaneGeometry;private maxElevation=100;
+- constructor(material:THREE.Material,document:WorldDocument){const{width,depth}=document.dimensions;this.maxElevation=document.dimensions.maxElevation;this.geometry=new THREE.PlaneGeometry(width,depth,document.terrain.width-1,document.terrain.depth-1);this.geometry.rotateX(-Math.PI/2);this.applyElevations(document);this.geometry.computeVertexNormals();this.geometry.computeBoundingBox();this.setSafeRaycastBounds(document.dimensions.maxElevation);this.applySurfaceColors(width,depth);this.mesh=new THREE.Mesh(this.geometry,material);this.mesh.name='buildable-plot';this.mesh.receiveShadow=true;this.mesh.castShadow=false}
++ constructor(material:THREE.Material,document:WorldDocument){
++  const{width,depth}=document.dimensions;this.maxElevation=document.dimensions.maxElevation;
++  this.geometry=ownResource(new THREE.PlaneGeometry(width,depth,document.terrain.width-1,document.terrain.depth-1));
++  try {
++   this.geometry.rotateX(-Math.PI/2);this.applyElevations(document);this.geometry.computeVertexNormals();this.geometry.computeBoundingBox();this.setSafeRaycastBounds(document.dimensions.maxElevation);this.applySurfaceColors(width,depth);
++   this.mesh=new THREE.Mesh(this.geometry,material);this.mesh.name='buildable-plot';this.mesh.receiveShadow=true;this.mesh.castShadow=false;
++  } catch(error) {
++   try {disposeResource(this.geometry);} catch(cleanup){throw new AggregateError([error,cleanup],'Terrain construction and cleanup failed.');}
++   throw error;
++  }
++ }
+  updateSamples(document:WorldDocument,indices:readonly number[]){const p=this.geometry.attributes.position as THREE.BufferAttribute;for(const i of indices)p.setY(i,document.terrain.elevationOffsetMetres+document.terrain.elevations[i]!*.1);p.needsUpdate=true}
+  refreshAll(document:WorldDocument){this.maxElevation=document.dimensions.maxElevation;this.applyElevations(document);this.finishHeightEdit()}
+  finishHeightEdit(){this.geometry.computeVertexNormals();this.geometry.computeBoundingBox();this.setSafeRaycastBounds(this.maxElevation)}
+  private setSafeRaycastBounds(maxElevation:number){const box=this.geometry.boundingBox!;box.min.y=-maxElevation;box.max.y=maxElevation;this.geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,0,0),Math.hypot(box.max.x-box.min.x,box.max.z-box.min.z,maxElevation))}
+  elevationStats(){const p=this.geometry.attributes.position as THREE.BufferAttribute;let min=Infinity,max=-Infinity;for(let i=0;i<p.count;i++){const y=p.getY(i);min=Math.min(min,y);max=Math.max(max,y)}return{min,max,range:max-min}}
+  footprint(){const b=this.geometry.boundingBox??(this.geometry.computeBoundingBox(),this.geometry.boundingBox);return{width:b!.max.x-b!.min.x,depth:b!.max.z-b!.min.z}}
+- dispose(){this.geometry.dispose()}
++ dispose(){disposeResource(this.geometry)}
+  private applyElevations(d:WorldDocument){const p=this.geometry.attributes.position as THREE.BufferAttribute,t=d.terrain;if(t.elevationEncoding!=='int16-decimetres')throw new Error('Unsupported terrain elevation encoding.');for(let i=0;i<p.count;i++)p.setY(i,t.elevationOffsetMetres+t.elevations[i]!*.1);p.needsUpdate=true}
+  private applySurfaceColors(width:number,depth:number){const p=this.geometry.attributes.position as THREE.BufferAttribute,c=new Float32Array(p.count*3),hw=width/2,hd=depth/2;const gl=new THREE.Color(0x7c9a5c),gd=new THREE.Color(0x5d7c45),sl=new THREE.Color(0x9c7f5b),sd=new THREE.Color(0x7f6547),dry=new THREE.Color(0x8d9a5e),g=new THREE.Color(),s=new THREE.Color(),o=new THREE.Color();for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),tone=fbm2(x*.016+7.3,z*.016+3.1,3),soil=fbm2(x*.05+61.7,z*.05+23.9,3),edge=Math.min(hw-Math.abs(x),hd-Math.abs(z)),worn=1-smoothstep(2.5,7,edge);g.copy(gl).lerp(gd,tone);s.copy(sl).lerp(sd,soil);o.copy(g).lerp(s,smoothstep(.56,.74,soil)*.85);if(worn>0)o.lerp(dry,worn*.3);o.multiplyScalar(1+(hash2(i,977)-.5)*.07);c[i*3]=o.r;c[i*3+1]=o.g;c[i*3+2]=o.b}this.geometry.setAttribute('color',new THREE.BufferAttribute(c,3))}
+ }
+diff --git a/src/game/World.ts b/src/game/World.ts
+index 98017f1f3fa5137c5f32ac0c3a9f63c495dff875..939c71e0fbe4fe3bbf14ce682862b02b44b542a3 100644
+--- a/src/game/World.ts
++++ b/src/game/World.ts
+@@ -5,7 +5,7 @@ import { WorldBuildability } from '../world/model/WorldBuildability.ts';
+ import { Materials } from './materials.ts';
+ import { Perimeter } from './Perimeter.ts';
+ import { Terrain } from './Terrain.ts';
+-import { commitWorldChanges, type PreparedWorldChange } from './WorldReplacement.ts';
++import { commitWorldChanges, disposeAll, prepareSceneSwap, type PreparedWorldChange } from './WorldReplacement.ts';
+ 
+ export interface ElevationStats { min: number; max: number; range: number; tolerance: number; flat: boolean; }
+ export interface BuildableCellAudit { cellSize: number; cells: number; buildable: number; allBuildable: boolean; }
+@@ -27,13 +27,14 @@ function createResources(source: WorldDocument): WorldResources {
+     perimeter = new Perimeter(materials.surface, materials.instanced, materials.kerb, document.dimensions);
+     return { document, permissions, materials, terrain, perimeter };
+   } catch (error) {
+-    terrain?.dispose(); perimeter?.dispose(); materials.dispose();
++    try { disposeAll([() => terrain?.dispose(), () => perimeter?.dispose(), () => materials.dispose()]); }
++    catch (cleanup) { throw new AggregateError([error, cleanup], 'World preparation and cleanup failed.'); }
+     throw error;
+   }
+ }
+ 
+ function disposeResources(resources: WorldResources): void {
+-  resources.terrain.dispose(); resources.perimeter.dispose(); resources.materials.dispose();
++  disposeAll([() => resources.terrain.dispose(), () => resources.perimeter.dispose(), () => resources.materials.dispose()]);
+ }
+ 
+ export class World {
+@@ -66,22 +67,19 @@ export class World {
+   finishHeightEdit(): void { this.terrain.finishHeightEdit(); }
+ 
+   replaceDocument(source: WorldDocument): void {
+-    commitWorldChanges([this.prepareReplacement(source)]);
++    const result = commitWorldChanges([this.prepareReplacement(source)]);
++    if (result.cleanupErrors.length) console.warn('World activated; superseded resource cleanup reported errors.', result.cleanupErrors);
+   }
+ 
+   /** Prepare all document/geometry/material allocations without touching active state. */
+   prepareReplacement(source: WorldDocument): PreparedWorldChange {
+     const next = createResources(source), previous = this.resources;
+     let committed = false, disposed = false;
+-    const activate = (resources: WorldResources) => {
+-      this.group.remove(this.resources.terrain.mesh, this.resources.perimeter.group);
+-      this.resources = resources;
+-      this.group.add(resources.terrain.mesh, resources.perimeter.group);
+-    };
++    const scene = prepareSceneSwap(this.group, [previous.terrain.mesh, previous.perimeter.group], [next.terrain.mesh, next.perimeter.group]);
+     return {
+-      commit: () => { if (disposed) throw new Error('Replacement already disposed.'); activate(next); committed = true; },
+-      rollback: () => { if (committed) { activate(previous); committed = false; } },
+-      dispose: () => { if (!disposed) { disposeResources(committed ? previous : next); disposed = true; } },
++      commit: () => { if (disposed) throw new Error('Replacement already disposed.'); scene.commit(); this.resources = next; committed = true; },
++      rollback: () => { this.resources = previous; committed = false; scene.rollback(); },
++      dispose: () => { if (!disposed) { disposed = true; disposeResources(committed ? previous : next); } },
+     };
+   }
+ 
+diff --git a/src/game/WorldReplacement.ts b/src/game/WorldReplacement.ts
+index 92c209432d4971607e792adb48cae1f9218f2218..23fe61e33ca0725deba9e99c725f516c95315482 100644
+--- a/src/game/WorldReplacement.ts
++++ b/src/game/WorldReplacement.ts
+@@ -1,3 +1,6 @@
++import type { Group, Object3D } from 'three';
++export { disposeResource, ownResource, ownInstancedMesh } from './OwnedResources.ts';
++
+ /** Concrete two-phase replacement boundary shared by world/grid/view participants. */
+ export interface PreparedWorldChange {
+   commit(): void;
+@@ -6,14 +9,78 @@ export interface PreparedWorldChange {
+   dispose(): void;
+ }
+ 
+-export function commitWorldChanges(changes: readonly PreparedWorldChange[]): void {
++/** Attempt every cleanup, including after another resource/listener throws. */
++export function disposeAll(actions: readonly (() => void)[]): void {
++  const errors: unknown[] = [];
++  for (const action of actions) { try { action(); } catch (error) { errors.push(error); } }
++  if (errors.length) throw new AggregateError(errors, 'Resource cleanup reported errors.');
++}
++
++export function disposeWorldChanges(changes: readonly PreparedWorldChange[]): unknown[] {
++  const errors: unknown[] = [];
++  for (const change of changes) { try { change.dispose(); } catch (error) { errors.push(error); } }
++  return errors;
++}
++
++/** Normal attachment delivers Three.js events. Rollback restores the exact owned
++ * parent/children state directly: re-firing a failing listener cannot undo a swap.
++ */
++export function prepareSceneSwap(group: Group, previous: readonly Object3D[], next: readonly Object3D[]) {
++  const children = [...group.children];
++  return {
++    commit: () => {
++      for (const child of next) group.add(child);
++      for (const child of previous) group.remove(child);
++    },
++    rollback: () => {
++      for (const child of next) detachOwnedChild(child);
++      for (const child of group.children) if (!children.includes(child) && child.parent === group) child.parent = null;
++      for (const child of children) {
++        if (child.parent && child.parent !== group) {
++          const siblings = child.parent.children, index = siblings.indexOf(child);
++          if (index >= 0) siblings.splice(index, 1);
++        }
++        child.parent = group;
++      }
++      group.children.splice(0, group.children.length, ...children);
++    },
++  };
++}
++
++/** Repair ownership without invoking more scene listeners during rollback/reset. */
++export function detachOwnedChild(child: Object3D): void {
++  if (child.parent) {
++    const siblings = child.parent.children, index = siblings.indexOf(child);
++    if (index >= 0) siblings.splice(index, 1);
++  }
++  child.parent = null;
++}
++
++/** The commit point is AFTER every participant activates. Before it, roll back
++ * all attempted participants. After it, cleanup errors are diagnostics, never an
++ * activation failure; callers must still reset history/construction for the new map.
++ */
++export function commitWorldChanges(changes: readonly PreparedWorldChange[], committedState: () => void = () => {}): { cleanupErrors: unknown[] } {
+   const attempted: PreparedWorldChange[] = [];
+   try {
+     for (const change of changes) { attempted.push(change); change.commit(); }
+   } catch (error) {
+-    for (const change of attempted.reverse()) change.rollback();
+-    for (const change of changes) change.dispose();
++    const secondary: unknown[] = [];
++    for (const change of attempted.reverse()) { try { change.rollback(); } catch (failure) { secondary.push(failure); } }
++    secondary.push(...disposeWorldChanges(changes));
++    if (secondary.length) throw new AggregateError([error, ...secondary], `World activation failed: ${error instanceof Error ? error.message : String(error)}. Rollback/cleanup also reported errors.`);
+     throw error;
+   }
+-  for (const change of changes) change.dispose();
++  // Core state is applied before any old-resource disposal can notify observers.
++  // This callback must contain only application-owned state mutation.
++  const cleanupErrors: unknown[] = [];
++  try { committedState(); } catch (error) { cleanupErrors.push(error); }
++  cleanupErrors.push(...disposeWorldChanges(changes));
++  return { cleanupErrors };
++}
++
++/** Notifications and cleanup are independent after commit. Keep diagnostics
++ * available to the caller even if another notification fails. */
++export function collectDiagnostics(actions: readonly (() => void)[], errors: unknown[]): void {
++  for (const action of actions) { try { action(); } catch (error) { errors.push(error); } }
+ }
+diff --git a/src/game/materials.ts b/src/game/materials.ts
+index 83dca940355b33cf6256460b6c46e998df68ae64..a1ec0ec2d47654d43f7884de964868610dbcc594 100644
+--- a/src/game/materials.ts
++++ b/src/game/materials.ts
+@@ -1,4 +1,5 @@
+ import * as THREE from 'three';
++import { disposeAll, disposeResource, ownResource } from './WorldReplacement.ts';
+ 
+ /**
+  * Shared materials for the whole scene.
+@@ -10,30 +11,28 @@ import * as THREE from 'three';
+  */
+ export class Materials {
+   /** Vertex-coloured, flat-shaded surface material (plot ground, perimeter ground, trees, tufts, flowers). */
+-  readonly surface = new THREE.MeshStandardMaterial({
++  readonly surface = ownResource(new THREE.MeshStandardMaterial({
+     vertexColors: true,
+     roughness: 0.96,
+     metalness: 0,
+     flatShading: true,
+-  });
++  }));
+ 
+   /** Untinted base for instanced meshes whose colour comes from instanceColor (bushes, rocks). */
+-  readonly instanced = new THREE.MeshStandardMaterial({
++  readonly instanced = ownResource(new THREE.MeshStandardMaterial({
+     roughness: 0.9,
+     metalness: 0,
+     flatShading: true,
+-  });
++  }));
+ 
+   /** Boundary kerb edging around the buildable plot. */
+-  readonly kerb = new THREE.MeshStandardMaterial({
++  readonly kerb = ownResource(new THREE.MeshStandardMaterial({
+     color: 0x9d9483,
+     roughness: 1,
+     metalness: 0,
+-  });
++  }));
+ 
+   dispose(): void {
+-    this.surface.dispose();
+-    this.instanced.dispose();
+-    this.kerb.dispose();
++    disposeAll([() => disposeResource(this.surface), () => disposeResource(this.instanced), () => disposeResource(this.kerb)]);
+   }
+ }
+diff --git a/src/world/model/WorldDefaults.ts b/src/world/model/WorldDefaults.ts
+index f42ddbf90c045abe86640645cdf06580204be37d..9a271e5bf0620b1ad14c4bfdcb115120bf4bcf16 100644
+--- a/src/world/model/WorldDefaults.ts
++++ b/src/world/model/WorldDefaults.ts
+@@ -1,18 +1,20 @@
+ import { WORLD_SCHEMA_VERSION, type WorldDocument } from './WorldDocument.ts';
+ import { fullMapPolygon } from './WorldCoordinates.ts';
+-import { checkWorldSize, type WorldSizeLimits } from './WorldLimits.ts';
++import { checkWorldSize, assertOptionsObject, type WorldSizeLimits } from './WorldLimits.ts';
++import { checkWorldJsonBudget } from './WorldJsonBudget.ts';
+ 
+ export interface FlatPlainOptions extends WorldSizeLimits { mapId?: string; name?: string; now?: string; width?: number; depth?: number; materialId?: string; }
+ 
+ /** Creates the approved flat 256 × 256 m map unless dimensions are supplied. */
+ export function createFlatPlainWorldDocument(options: FlatPlainOptions = {}): WorldDocument {
++  assertOptionsObject(options);
+   const width = options.width ?? 256;
+   const depth = options.depth ?? 256;
+   const now = options.now ?? new Date().toISOString();
+   const materialId = options.materialId ?? 'terrain.grass.default';
+   const size = checkWorldSize(width, depth, options);
+   if (!size.valid) throw new RangeError(size.message);
+-  return {
++  const document: WorldDocument = {
+     schemaVersion: WORLD_SCHEMA_VERSION,
+     mapId: options.mapId ?? 'tfa-flat-plain-default',
+     metadata: {
+@@ -41,4 +43,6 @@ export function createFlatPlainWorldDocument(options: FlatPlainOptions = {}): Wo
+     },
+     editor: { cameraMode: 'isometric', cameraTarget: [0, 0, 0], zoom: 1 },
+   };
++  checkWorldJsonBudget(document);
++  return document;
+ }
+diff --git a/src/world/model/WorldLimits.ts b/src/world/model/WorldLimits.ts
+index 671961107c552b3885577ca73376bc2bdeb395ec..f18f4a9c18e1a60d16d480aed2d26088b39ec618 100644
+--- a/src/world/model/WorldLimits.ts
++++ b/src/world/model/WorldLimits.ts
+@@ -1,20 +1,37 @@
+ /** Safety ceilings, not a claim of mobile-safe performance. */
+ export const MAX_WORLD_DIMENSION = 2048;
+ export const MAX_TERRAIN_SAMPLES = 4_194_304;
++// Compact JSON: at most 7 bytes per int16 sample and 4 per paint index,
++// including commas. Even the sample ceiling plus 1 MiB of other data fits.
++export const MAX_WORLD_JSON_BYTES = 48 * 1024 * 1024;
++export const MAX_WORLD_AUXILIARY_BYTES = 1024 * 1024;
+ 
+ export interface WorldSizeLimits {
+   maxDimension?: number;
+   maxTerrainSamples?: number;
+ }
+ 
++export function positiveLimit(value: unknown, hardLimit: number, name: string): number {
++  if (value === undefined) return hardLimit;
++  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
++    throw new RangeError(`${name} limit option must be a positive finite safe integer.`);
++  }
++  return Math.min(value, hardLimit);
++}
++
++export function assertOptionsObject(options: unknown): void {
++  if (!options || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('Limit options must be an object.');
++}
++
+ export type WorldSizeCheck =
+   | { valid: true; width: number; depth: number; sampleCount: number; cellCount: number }
+   | { valid: false; code: 'invalid-dimensions' | 'terrain-too-large'; message: string };
+ 
+ /** Shared by forms, factories and loaders. Call BEFORE allocating terrain arrays. */
+ export function checkWorldSize(width: unknown, depth: unknown, limits: WorldSizeLimits = {}): WorldSizeCheck {
+-  const maxDimension = Math.min(limits.maxDimension ?? MAX_WORLD_DIMENSION, MAX_WORLD_DIMENSION);
+-  const maxSamples = Math.min(limits.maxTerrainSamples ?? MAX_TERRAIN_SAMPLES, MAX_TERRAIN_SAMPLES);
++  assertOptionsObject(limits);
++  const maxDimension = positiveLimit(limits.maxDimension, MAX_WORLD_DIMENSION, 'maxDimension');
++  const maxSamples = positiveLimit(limits.maxTerrainSamples, MAX_TERRAIN_SAMPLES, 'maxTerrainSamples');
+   if (typeof width !== 'number' || typeof depth !== 'number'
+     || !Number.isSafeInteger(width) || !Number.isSafeInteger(depth)
+     || width < 1 || depth < 1 || width > maxDimension || depth > maxDimension) {
+diff --git a/src/world/model/WorldValidation.ts b/src/world/model/WorldValidation.ts
+index 2242c8e252be7f386b9c752e5beb6a4d9377bb7e..62a4c743f67dc2c220c1617b84550252c9b2b45a 100644
+--- a/src/world/model/WorldValidation.ts
++++ b/src/world/model/WorldValidation.ts
+@@ -1,6 +1,8 @@
+ import { WORLD_SCHEMA_VERSION, type WorldDocument, type WorldDocumentV1, type WorldPoint2, type WorldPoint3 } from './WorldDocument.ts';
+-import { checkWorldSize, type WorldSizeLimits } from './WorldLimits.ts';
++import { checkWorldSize, assertOptionsObject, type WorldSizeLimits } from './WorldLimits.ts';
+ import { validateBuildabilityAreas } from './WorldBuildability.ts';
++import { checkWorldJsonBudget } from './WorldJsonBudget.ts';
++import { jsonDataIssue } from './WorldJsonData.ts';
+ 
+ export interface WorldValidationIssue { path: string; code: string; message: string; }
+ export interface WorldValidationOptions extends WorldSizeLimits {
+@@ -73,6 +75,10 @@ export function validateLegacyWorldDocument(value: unknown, options: WorldValida
+ }
+ 
+ function validateDocument(value: unknown, options: WorldValidationOptions, version: 1 | 2): WorldValidationIssue[] {
++  assertOptionsObject(options);
++  for (const key of ['hasMaterial', 'hasAsset'] as const) {
++    if (options[key] !== undefined && typeof options[key] !== 'function') throw new TypeError(`${key} option must be a function.`);
++  }
+   const issues: WorldValidationIssue[] = [];
+   const add = (path: string, code: string, message: string) => issues.push({ path, code, message });
+   if (!value || typeof value !== 'object' || Array.isArray(value)) {
+@@ -107,6 +113,8 @@ function validateDocument(value: unknown, options: WorldValidationOptions, versi
+   if (version === 2) {
+     issues.push(...validateBuildabilityAreas(doc, { width: w, depth: d }));
+   }
++  const jsonIssue = jsonDataIssue(value);
++  if (jsonIssue) return [{ path: '$', code: 'invalid-json-data', message: jsonIssue }];
+ 
+   const terrain = doc.terrain;
+   if (!terrain || terrain.sampleSpacing !== 1 || terrain.width !== w + 1 || terrain.depth !== d + 1
+@@ -202,6 +210,10 @@ function validateDocument(value: unknown, options: WorldValidationOptions, versi
+     || !isFiniteNumber(doc.editor.zoom) || doc.editor.zoom <= 0)) {
+     add('editor', 'invalid-editor-state', 'Editor view state must contain supported camera, finite target and positive zoom.');
+   }
++  if (!issues.length) {
++    try { checkWorldJsonBudget(value as WorldDocument | WorldDocumentV1); }
++    catch (error) { add('$', 'world-json-budget', error instanceof Error ? error.message : 'Map exceeds the JSON budget.'); }
++  }
+   return issues;
+ }
+ 
+diff --git a/src/world/serialization/BrowserWorldStore.ts b/src/world/serialization/BrowserWorldStore.ts
+index 0cbafee6661613a6b1cb14b5de536b73d02d3177..8b174d06957ae4e7d0a88272670fc05e1948656b 100644
+--- a/src/world/serialization/BrowserWorldStore.ts
++++ b/src/world/serialization/BrowserWorldStore.ts
+@@ -1,81 +1,140 @@
+ import type { WorldDocument } from '../model/WorldDocument.ts';
+-import { DEFAULT_MAX_JSON_BYTES, loadWorldDocument } from './WorldLoader.ts';
++import { loadWorldDocument } from './WorldLoader.ts';
+ import { serializeWorldDocument } from './WorldSerializer.ts';
+ 
+-export interface WorldStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void; }
++export interface WorldStorage {
++  readonly length: number;
++  key(index: number): string | null;
++  getItem(key: string): string | null;
++  setItem(key: string, value: string): void;
++  removeItem(key: string): void;
++}
+ export const ACTIVE_MAP_KEY = 'tfa-map:active-v2';
+ export const BACKUP_MAP_KEY = 'tfa-map:active-v2-backup';
+ export const LEGACY_MAP_KEY = 'tfa-map:tfa-flat-plain-default';
+ const PREFIX = 'tfa-map:snapshot:';
+-interface Manifest { current: string; previous?: string; }
++export const COMMIT_PREFIX = 'tfa-map:commit:';
++interface Manifest { current: string; previous?: string; sequence?: number; }
++interface CommitRecord { key: string; sequence: number; }
++interface Candidate { key: string; sequence: number; marker?: string; }
++interface Inventory { primary: Manifest | null; candidates: Candidate[]; snapshots: string[]; unconfirmed: string[]; }
+ 
+ export function createMapId(): string {
+   return globalThis.crypto?.randomUUID?.() ?? `map-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+ }
++const snapshotKey = (key: unknown): key is string => typeof key === 'string' && (key.startsWith(PREFIX) || key === LEGACY_MAP_KEY);
++const sequenceValid = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+ 
+ function parseManifest(json: string | null): Manifest | null {
+-  if (!json) return null;
+   try {
+-    const value = JSON.parse(json) as Manifest;
+-    return typeof value?.current === 'string' && value.current.startsWith(PREFIX)
+-      && (value.previous === undefined || (typeof value.previous === 'string' && value.previous.startsWith(PREFIX))) ? value : null;
++    const v: unknown = json ? JSON.parse(json) : null;
++    if (!v || typeof v !== 'object') return null;
++    const value = v as Manifest;
++    return snapshotKey(value.current) && (value.previous === undefined || snapshotKey(value.previous))
++      && (value.sequence === undefined || sequenceValid(value.sequence)) ? value : null;
+   } catch { return null; }
+ }
+ 
+-function validSnapshot(storage: WorldStorage, key: string | undefined): WorldDocument | null {
+-  if (!key) return null;
++function inventory(storage: WorldStorage): Inventory {
++  const primary = parseManifest(storage.getItem(ACTIVE_MAP_KEY)), backup = parseManifest(storage.getItem(BACKUP_MAP_KEY));
++  const candidates = new Map<string, Candidate>(), snapshots: string[] = [];
++  const add = (candidate: Candidate) => {
++    const before = candidates.get(candidate.key);
++    if (!before || candidate.sequence > before.sequence || (candidate.sequence === before.sequence && candidate.marker)) candidates.set(candidate.key, candidate);
++  };
++  for (const manifest of [primary, backup]) if (manifest) {
++    add({ key: manifest.current, sequence: manifest.sequence ?? 0 });
++    if (manifest.previous) add({ key: manifest.previous, sequence: 0 });
++  }
++  // Commit records are written only AFTER the active manifest commits. A bare
++  // snapshot (including old UUID keys) has no proof that saving ever completed.
++  for (let i = 0; i < storage.length; i++) {
++    const key = storage.key(i); if (!key) continue;
++    if (key.startsWith(PREFIX)) snapshots.push(key);
++    if (key.startsWith(COMMIT_PREFIX)) {
++      let record: CommitRecord | null = null;
++      try { record = JSON.parse(storage.getItem(key) ?? 'null') as CommitRecord | null; } catch { /* Retain corrupt evidence. */ }
++      if (record && record.key === key.slice(COMMIT_PREFIX.length) && snapshotKey(record.key) && sequenceValid(record.sequence)) {
++        add({ key: record.key, sequence: record.sequence, marker: key });
++      }
++    }
++  }
++  if (storage.getItem(LEGACY_MAP_KEY)) add({ key: LEGACY_MAP_KEY, sequence: 0 });
++  return { primary, candidates: [...candidates.values()].sort((a, b) => b.sequence - a.sequence), snapshots,
++    unconfirmed: snapshots.filter(key => !candidates.has(key)) };
++}
++
++function validSnapshot(storage: WorldStorage, key: string): WorldDocument | null {
+   try { const json = storage.getItem(key); return json ? loadWorldDocument(json) : null; } catch { return null; }
+ }
+ 
+-/** Read-only recovery. Never delete or overwrite a corrupt/missing user's save. */
+-export function restoreSavedWorld(storage: WorldStorage): { document: WorldDocument | null; warning?: string } {
++export interface RestoredWorld {
++  document: WorldDocument | null;
++  warning?: string;
++  /** Retained for explicit user recovery/export; never automatically activated. */
++  unconfirmedSnapshots?: readonly string[];
++}
++
++/** Read-only recovery of confirmed saves. Never prune while recovering. */
++export function restoreSavedWorld(storage: WorldStorage): RestoredWorld {
+   try {
+-    const primary = storage.getItem(ACTIVE_MAP_KEY), backup = storage.getItem(BACKUP_MAP_KEY);
+-    let recovered = false;
+-    for (const json of [primary, backup]) {
+-      const manifest = parseManifest(json);
+-      if (manifest) for (const key of [manifest.current, manifest.previous]) {
+-        const document = validSnapshot(storage, key);
+-        if (document) return { document, warning: recovered ? 'Latest browser save is unavailable; recovered the previous valid map.' : undefined };
+-        recovered = true;
+-      }
+-      if (json) recovered = true;
++    const state = inventory(storage);
++    const warning = state.unconfirmed.length ? ' Unconfirmed snapshots were retained without loading; their commit status is unknown.' : '';
++    for (const candidate of state.candidates) {
++      const document = validSnapshot(storage, candidate.key);
++      if (document) return { document, unconfirmedSnapshots: state.unconfirmed,
++        warning: candidate.key === state.primary?.current && !warning ? undefined
++          : `Recovered a confirmed browser save. Save chronology may be incomplete when old manifests lack sequence data.${warning}` };
+     }
+-    const document = validSnapshot(storage, LEGACY_MAP_KEY);
+-    return { document, warning: recovered ? 'Browser save was missing or corrupt. The previous legacy map or default map is used; saved data was not deleted.' : undefined };
++    return { document: null, unconfirmedSnapshots: state.unconfirmed,
++      warning: state.snapshots.length || storage.getItem(ACTIVE_MAP_KEY) || storage.getItem(BACKUP_MAP_KEY)
++        ? `No confirmed browser save could be loaded. Default map is used; stored data was retained.${warning}` : undefined };
+   } catch {
+-    return { document: null, warning: 'Browser storage is unavailable. The default map is used; saving may be disabled.' };
++    return { document: null, warning: 'Browser storage is unavailable. Default map is used; saving may be disabled.' };
+   }
+ }
+ 
+-/** Immutable snapshot first, atomic manifest LAST. A failed write cannot overwrite
+- * the active snapshot. The previous manifest/snapshot remains a recovery path.
++/** Active manifest write is the commit point. Later confirmation/retention errors
++ * are diagnostics; they cannot report failed saving or clear recovery data early.
+  */
+-export function saveActiveWorld(storage: WorldStorage, document: WorldDocument): void {
++export function saveActiveWorld(storage: WorldStorage, document: WorldDocument): { diagnostics: unknown[] } {
+   const json = serializeWorldDocument(document);
+-  if (new TextEncoder().encode(json).byteLength > DEFAULT_MAX_JSON_BYTES) {
+-    throw new RangeError('Map exceeds the 32 MiB reload limit. Previous browser save is unchanged.');
+-  }
+-  const oldJson = storage.getItem(ACTIVE_MAP_KEY), old = parseManifest(oldJson);
+-  const previous = old && [old.current, old.previous].find(key => !!validSnapshot(storage, key));
++  // Verify the exact encoded representation before any write, including malformed
++  // programmatic objects that native JSON might otherwise reinterpret.
++  loadWorldDocument(json);
++  const state = inventory(storage), previous = state.candidates.find(candidate => !!validSnapshot(storage, candidate.key));
++  const latestSequence = Math.max(0, ...state.candidates.map(candidate => candidate.sequence));
++  if (!Number.isSafeInteger(latestSequence + 1)) throw new RangeError('Browser save sequence is exhausted; previous saves are unchanged.');
++  const sequence = latestSequence + 1;
+   let key = '';
+   for (let attempt = 0; attempt < 8; attempt++) {
+-    key = PREFIX + createMapId();
+-    if (storage.getItem(key) === null) break;
+-    key = '';
++    key = PREFIX + createMapId(); if (storage.getItem(key) === null) break; key = '';
+   }
+-  if (!key) throw new Error('Could not allocate a unique save snapshot; previous save is unchanged.');
++  if (!key) throw new Error('Could not allocate a unique snapshot; previous saves are unchanged.');
+   try {
+     storage.setItem(key, json);
+-    if (old && previous) storage.setItem(BACKUP_MAP_KEY, JSON.stringify({ current: previous }));
+-    const manifest: Manifest = { current: key, ...(previous ? { previous } : {}) };
+-    storage.setItem(ACTIVE_MAP_KEY, JSON.stringify(manifest));
++    if (previous) storage.setItem(BACKUP_MAP_KEY, JSON.stringify({ current: previous.key,
++      ...(previous.sequence ? { sequence: previous.sequence } : {}) }));
++    storage.setItem(ACTIVE_MAP_KEY, JSON.stringify({ current: key, sequence, ...(previous ? { previous: previous.key } : {}) }));
+   } catch (error) {
+-    try { storage.removeItem(key); } catch { /* An orphan is harmless; the committed manifest is untouched. */ }
++    try { storage.removeItem(key); } catch { /* Unconfirmed candidate remains inert. */ }
+     throw new Error(`Browser save failed; previous valid save is unchanged. ${error instanceof Error ? error.message : 'Storage is unavailable or full.'}`);
+   }
+-  // Cleanup is after commit and cannot turn a successful atomic save into failure.
+-  if (old?.previous && old.previous !== previous) {
+-    try { storage.removeItem(old.previous); } catch (error) { console.warn('Saved map, but could not remove an obsolete snapshot.', error); }
++  const diagnostics: unknown[] = [];
++  const marker = COMMIT_PREFIX + key;
++  try { storage.setItem(marker, JSON.stringify({ key, sequence })); }
++  catch (error) { diagnostics.push(error); }
++  // Only explicit commit evidence with known sequence can authorize pruning.
++  // Keep the latest two committed saves. Unknown, corrupt, legacy and unconfirmed
++  // data is never deleted automatically, even if this exceeds two snapshots.
++  if (!diagnostics.length) {
++    const records = [{ key, sequence, marker }, ...state.candidates.filter(c => c.marker)];
++    const valid = records.filter(candidate => !!validSnapshot(storage, candidate.key)).sort((a, b) => b.sequence - a.sequence);
++    for (const candidate of valid.slice(2)) {
++      if (valid.filter(newer => newer.sequence > candidate.sequence).length < 2 || !state.snapshots.includes(candidate.key)) continue;
++      try { storage.removeItem(candidate.key); storage.removeItem(candidate.marker!); }
++      catch (error) { diagnostics.push(error); }
++    }
+   }
++  return { diagnostics };
+ }
+diff --git a/src/world/serialization/WorldLoader.ts b/src/world/serialization/WorldLoader.ts
+index 8016206657fbe5b1b357a06f60e7ccdd8d1cba09..5c613f45efaa5515d3202e85e49e2805f60c033d 100644
+--- a/src/world/serialization/WorldLoader.ts
++++ b/src/world/serialization/WorldLoader.ts
+@@ -1,15 +1,18 @@
+ import type { WorldDocument } from '../model/WorldDocument.ts';
+ import type { WorldValidationOptions } from '../model/WorldValidation.ts';
+ import { migrateWorldDocument } from './WorldMigrations.ts';
++import { MAX_WORLD_JSON_BYTES, assertOptionsObject, positiveLimit } from '../model/WorldLimits.ts';
+ 
+ export interface WorldLoadOptions extends WorldValidationOptions { maxJsonBytes?: number; }
+-export const DEFAULT_MAX_JSON_BYTES = 32 * 1024 * 1024;
++export const DEFAULT_MAX_JSON_BYTES = MAX_WORLD_JSON_BYTES;
+ 
+ /** Parse and validate into a detached object; replace active world only on success. */
+ export function loadWorldDocument(json: string, options: WorldLoadOptions = {}): WorldDocument {
+   if (typeof json !== 'string') throw new TypeError('World JSON input must be a string.');
++  assertOptionsObject(options);
++  const maxBytes = positiveLimit(options.maxJsonBytes, MAX_WORLD_JSON_BYTES, 'maxJsonBytes');
+   const byteLength = new TextEncoder().encode(json).byteLength;
+-  if (byteLength > (options.maxJsonBytes ?? DEFAULT_MAX_JSON_BYTES)) {
++  if (byteLength > maxBytes) {
+     throw new RangeError('World JSON exceeds the configured size safety limit.');
+   }
+   let parsed: unknown;
+diff --git a/src/world/serialization/WorldSerializer.ts b/src/world/serialization/WorldSerializer.ts
+index ade819195283577329c79948c779da694dde28b6..8049112775a6b6d591dd1eedc892e85ca918544b 100644
+--- a/src/world/serialization/WorldSerializer.ts
++++ b/src/world/serialization/WorldSerializer.ts
+@@ -1,13 +1,14 @@
+ import type { WorldDocument } from '../model/WorldDocument.ts';
+ import { assertValidWorldDocument, type WorldValidationOptions } from '../model/WorldValidation.ts';
++import { MAX_WORLD_JSON_BYTES } from '../model/WorldLimits.ts';
+ 
+ function canonicalize(value: unknown): unknown {
+-  if (Array.isArray(value)) return value.map(canonicalize);
++  if (Array.isArray(value)) return value;
+   if (value && typeof value === 'object') {
+     const source = value as Record<string, unknown>;
+-    const sorted: Record<string, unknown> = {};
++    const sorted: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+     Object.keys(source).sort().forEach((key) => {
+-      if (source[key] !== undefined) sorted[key] = canonicalize(source[key]);
++      if (source[key] !== undefined) sorted[key] = source[key];
+     });
+     return sorted;
+   }
+@@ -17,5 +18,8 @@ function canonicalize(value: unknown): unknown {
+ /** Stable JSON suitable for export, version control and round-trip persistence. */
+ export function serializeWorldDocument(document: WorldDocument, options: WorldValidationOptions = {}): string {
+   assertValidWorldDocument(document, options);
+-  return JSON.stringify(canonicalize(document), null, 2);
++  // JSON's replacer sorts objects without cloning millions of numeric entries.
++  const json = JSON.stringify(document, (_key, value: unknown) => canonicalize(value));
++  if (new TextEncoder().encode(json).byteLength > MAX_WORLD_JSON_BYTES) throw new RangeError('Map exceeds the 48 MiB JSON limit.');
++  return json;
+ }
+diff --git a/tests/browser/m5-browser-qa.js b/tests/browser/m5-browser-qa.js
+index 851e275631cde02a84cedf3a9072a530cf4c1ea5..2938ff14b6e95924dbe4dc581c3b76eead5c4174 100644
+--- a/tests/browser/m5-browser-qa.js
++++ b/tests/browser/m5-browser-qa.js
+@@ -60,7 +60,9 @@ export async function runM5BrowserQA() {
+       assert(world.document.buildableAreas.length === 2 && world.document.restrictedAreas.length === 1, 'Polygons lost on creation.');
+       assert(world.isBuildable(-180, 0) && !world.isBuildable(0, 0) && !world.isBuildable(100, 20), 'Runtime permissions differ from draft.');
+       assert(game.hasUnsavedChanges && !game.terrainEditor.canUndo && world.perimeterReport().minClearance > 0, 'Replacement state reset/environment failed.');
+-      const candidate = structuredClone(world.document); candidate.terrain.elevations.pop();
++      // Cross iframe boundaries through the receiving realm's clone so JSON
++      // validation exercises document contents, not foreign object prototypes.
++      const candidate = win.structuredClone(world.document); candidate.terrain.elevations.pop();
+       const active = world.document, mesh = world.terrainMesh;
+       let rejected = false;
+       try { game.replaceActiveWorld(candidate); } catch { rejected = true; }
+@@ -78,10 +80,165 @@ export async function runM5BrowserQA() {
+       click('new-map-cancel');
+       assert(world.document === active && world.terrainMesh === mesh, 'Canceled draft replaced the active map.');
+       assert(win.scrollX === 0 && win.scrollY === 0, 'Drawing scrolled the body.');
+-      results.push({ width, height, passed: true, checks: ['layout', 'mouse/touch rings', 'multi-touch', 'vertex validation', '500x400 creation', 'permissions', 'transaction failure', 'undo/cancel/delete/clear', 'sample cap'] });
++      // Exercise Game's transaction boundary, including histories and runtime workshops.
++      const previous = world.document, previousMesh = world.terrainMesh;
++      const childFailure = () => { throw new Error('QA injected childadded'); };
++      world.group.addEventListener('childadded', childFailure);
++      const replacement = win.structuredClone(previous); replacement.mapId += '-replacement';
++      let attachmentRejected = false;
++      try { game.replaceActiveWorld(replacement); } catch { attachmentRejected = true; }
++      world.group.removeEventListener('childadded', childFailure);
++      assert(attachmentRejected && world.document === previous && world.terrainMesh === previousMesh, 'Attachment failure did not roll back active world.');
++      game.terrainEditor.undoStack.push([{ index: 0, before: 0, after: 1 }]);
++      game.terrainEditor.historySamples = 1;
++      const workshop = game.construction.createWorkshop({ width: 12, depth: 10 });
++      game.construction.group.add(workshop);
++      game.construction.buildings.push({ root: workshop, cells: [{ i: 0, j: 0 }], footprint: { width: 12, depth: 10 } });
++      game.construction.occupied.add('0,0');
++      previousMesh.geometry.addEventListener('dispose', () => { throw new Error('QA injected disposal'); });
++      assert(game.replaceActiveWorld(replacement), 'Cleanup failure falsely reported activation failure.');
++      assert(world.document.mapId === replacement.mapId && !game.terrainEditor.canUndo && game.construction.buildingCount === 0
++        && game.construction.occupied.size === 0 && !workshop.parent, 'Committed replacement left stale tool/construction state.');
++      assert(doc.getElementById('editor-status').textContent.toLowerCase().includes('cleanup'), 'Cleanup diagnostic is missing.');
++      // Resize the actual iframe after fitting each view; no extra Fit Map call on resize.
++      const camera = game.cameraController;
++      for (const mode of ['isometric', 'top']) {
++        frame.style.width = '844px'; frame.style.height = '390px'; await paint();
++        camera.setViewMode(mode); camera.fitMap(); camera.update(2);
++        frame.style.width = '390px'; frame.style.height = '844px'; await paint(); camera.update(2); camera.camera.updateMatrixWorld();
++        const cornersVisible = () => [[-250,-200],[-250,200],[250,-200],[250,200]].every(([x,z]) => {
++          const p = camera.camera.position.clone().set(x,0,z).project(camera.camera); return Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1;
++        });
++        assert(cornersVisible(), `${mode} lost fitted framing after rotation.`);
++        camera.setZoom(Infinity); camera.update(3); camera.camera.updateMatrixWorld();
++        assert(cornersVisible(), `${mode} portrait zoom ceiling cannot frame all corners.`);
++      }
++      const { serializeWorldDocument } = await import('/src/world/serialization/WorldSerializer.ts');
++      const { loadWorldDocument } = await import('/src/world/serialization/WorldLoader.ts');
++      const exported = serializeWorldDocument(structuredClone(world.document));
++      assert(serializeWorldDocument(loadWorldDocument(exported)) === exported, 'Browser export/import round trip failed.');
++      results.push({ width, height, passed: true, checks: ['layout', 'mouse/touch rings', 'multi-touch', 'vertex validation', '500x400 creation', 'permissions', 'transaction failure', 'undo/cancel/delete/clear', 'sample cap', 'attachment rollback', 'cleanup/state reset', 'orientation/zoom ceiling', 'JSON round trip'] });
+     } finally {
+       game?.dispose(); frame.remove();
+     }
+   }
+   return results;
+ }
++
++/** Exercise real localStorage through a temporary namespace, preserving app saves.
++ * Quota exceptions are injected at the storage boundary; no origin is filled up.
++ */
++export async function runM5BrowserStorageQA() {
++  const { createFlatPlainWorldDocument } = await import('/src/world/model/WorldDefaults.ts');
++  const { ACTIVE_MAP_KEY, BACKUP_MAP_KEY, saveActiveWorld, restoreSavedWorld } = await import('/src/world/serialization/BrowserWorldStore.ts');
++  const namespace = `tfa-qa-remediation:${crypto.randomUUID()}:`;
++  const keys = () => Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(key => key?.startsWith(namespace));
++  let fail = () => false;
++  const storage = { get length() { return keys().length; }, key: i => keys()[i]?.slice(namespace.length) ?? null,
++    getItem: key => localStorage.getItem(namespace + key),
++    setItem: (key, value) => { if (fail(key)) throw new DOMException('Injected QA quota', 'QuotaExceededError'); localStorage.setItem(namespace + key, value); },
++    removeItem: key => localStorage.removeItem(namespace + key) };
++  const doc = name => createFlatPlainWorldDocument({ width: 17, depth: 13, name, mapId: name });
++  const assert = (value, message) => { if (!value) throw new Error(message); };
++  try {
++    saveActiveWorld(storage, doc('A')); saveActiveWorld(storage, doc('B'));
++    for (const mode of ['corrupt', 'missing', 'both-missing']) {
++      if (mode === 'corrupt') storage.setItem(ACTIVE_MAP_KEY, 'broken'); else storage.removeItem(ACTIVE_MAP_KEY);
++      if (mode === 'both-missing') storage.removeItem(BACKUP_MAP_KEY);
++      const recovered = restoreSavedWorld(storage).document; assert(recovered, 'Recovery failed.');
++      saveActiveWorld(storage, doc(mode));
++      const manifest = JSON.parse(storage.getItem(ACTIVE_MAP_KEY));
++      assert(JSON.parse(storage.getItem(manifest.previous)).mapId === recovered.mapId, 'Recovered predecessor was not retained.');
++      assert(keys().filter(key => key.slice(namespace.length).startsWith('tfa-map:snapshot:')).length === 2, 'Snapshot count grew after recovery.');
++    }
++    for (const predicate of [key => key.startsWith('tfa-map:snapshot:'), key => key === BACKUP_MAP_KEY, key => key === ACTIVE_MAP_KEY]) {
++      const before = restoreSavedWorld(storage).document.mapId;
++      fail = predicate; let rejected = false;
++      try { saveActiveWorld(storage, doc('quota')); } catch { rejected = true; }
++      fail = () => false;
++      assert(rejected && restoreSavedWorld(storage).document.mapId === before, 'Quota failure lost a committed save.');
++    }
++    return { passed: true, checks: ['real localStorage reload', 'confirmed recovery records', 'two confirmed snapshot retention', 'snapshot/backup/manifest quota failures'], activeSavesChanged: false };
++  } finally { for (const key of keys()) localStorage.removeItem(key); }
++}
++
++/** Round 3: exercise the actual Game entry point, UI callbacks and renderer.
++ * All maps are disposable iframe state; no app saves are written.
++ */
++export async function runM5Round3QA() {
++  const { createFlatPlainWorldDocument: make } = await import('/src/world/model/WorldDefaults.ts');
++  const { serializeWorldDocument: serialize } = await import('/src/world/serialization/WorldSerializer.ts');
++  const { loadWorldDocument: load } = await import('/src/world/serialization/WorldLoader.ts');
++  const { MAX_WORLD_AUXILIARY_BYTES: cap } = await import('/src/world/model/WorldLimits.ts');
++  const { RESERVED_UPDATED_AT } = await import('/src/world/model/WorldJsonBudget.ts');
++  const assert = (value, message) => { if (!value) throw Error(message); };
++  const results = [];
++  for (const mode of ['history', 'construction', 'publication', 'multiple', 'metadata', 'renderer']) {
++    const frame = document.createElement('iframe'); frame.style.cssText = 'position:fixed;width:844px;height:600px;inset:0;z-index:99999';
++    const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
++    frame.src = '/?debug=1&quality=low&qa=round3'; document.body.append(frame); await loaded;
++    const win = frame.contentWindow;
++    await new Promise(resolve => win.requestAnimationFrame(() => win.requestAnimationFrame(resolve)));
++    const game = win.__TFA__.game; win.confirm = () => true;
++    const original = { history: game.terrainEditor.historyChanged, construction: game.construction.onInvalidate, status: game.updateMapStatus };
++    try {
++      if (['history', 'construction', 'publication', 'multiple'].includes(mode)) {
++        const workshop = game.construction.createWorkshop({ width: 12, depth: 10 }); game.construction.group.add(workshop);
++        game.construction.buildings.push({ root: workshop, cells: [{ i: 0, j: 0 }], footprint: { width: 12, depth: 10 } });
++        game.construction.occupied.add('0,0'); game.terrainEditor.undoStack.push([{ index: 0, before: 0, after: 1 }]);
++        const fail = () => { throw Error(`QA ${mode} notification failure`); };
++        if (mode === 'history' || mode === 'multiple') game.terrainEditor.historyChanged = fail;
++        if (mode === 'construction' || mode === 'multiple') game.construction.onInvalidate = fail;
++        if (mode === 'publication' || mode === 'multiple') game.updateMapStatus = fail;
++        if (mode === 'multiple') game.world.terrainMesh.geometry.addEventListener('dispose', fail);
++        let sawConsistentState = false;
++        game.world.terrainMesh.geometry.addEventListener('dispose', () => {
++          sawConsistentState = game.hasUnsavedChanges && !game.terrainEditor.canUndo && !game.construction.buildingCount
++            && game.construction.occupied.size === 0 && !workshop.parent;
++        });
++        assert(game.replaceActiveWorld(win.structuredClone(make({ width: 32, depth: 24, mapId: `round3-${mode}` }))), 'Committed replacement threw or returned false.');
++        assert(sawConsistentState, 'Cleanup observed inconsistent core state.');
++        assert(game.world.document.mapId === `round3-${mode}` && game.hasUnsavedChanges && !workshop.parent, 'Postcommit invariant failed.');
++        assert(game.worldReplacementDiagnostics.length >= (mode === 'multiple' ? 4 : 1), 'Notification errors were not recorded.');
++      } else if (mode === 'metadata') {
++        const doc = make({ width: 40, depth: 40 }); doc.metadata.updatedAt = RESERVED_UPDATED_AT; doc.metadata.description = '';
++        const measure = d => new TextEncoder().encode(JSON.stringify({ ...d, terrain: { ...d.terrain, elevations: [], paint: { ...d.terrain.paint, materialIndices: [] } } })).length;
++        doc.metadata.description = 'x'.repeat(cap - measure(doc)); doc.metadata.updatedAt = '2026-12-12';
++        assert(load(serialize(doc)), 'Reserved metadata boundary rejected.');
++        game.replaceActiveWorld(win.structuredClone(doc)); frame.contentDocument.getElementById('editor-toggle').click();
++        game.cameraController.setViewMode('top'); game.cameraController.fitMap(); game.cameraController.update(3); game.renderOnce();
++        const canvas = game.renderer.domElement, bounds = canvas.getBoundingClientRect();
++        const pointer = type => new win.PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'mouse', pointerId: 1,
++          button: 0, clientX: bounds.left + bounds.width / 2, clientY: bounds.top + bounds.height / 2 });
++        canvas.dispatchEvent(pointer('pointerdown')); win.dispatchEvent(pointer('pointerup'));
++        assert(game.world.document.terrain.elevations.some(v => v !== 0), 'Synthetic stroke did not edit terrain.');
++        assert(load(serialize(structuredClone(game.world.document))).metadata.description === doc.metadata.description, 'Edited boundary document cannot round-trip.');
++      } else {
++        // Three checks typed arrays and mesh classes in the renderer's realm.
++        const importInFrame = win.Function('path', 'return import(path)');
++        const THREE = await importInFrame('/node_modules/.vite/deps/three.js');
++        const { ownResource, ownInstancedMesh, disposeResource } = await importInFrame('/src/game/OwnedResources.ts');
++        // Ownership is registered before deliberately failing external listeners.
++        const geometry = ownResource(new THREE.BoxGeometry()), material = ownResource(new THREE.MeshBasicMaterial());
++        const mesh = ownInstancedMesh(new THREE.InstancedMesh(geometry, material, 1));
++        mesh.setColorAt(0, new THREE.Color()); ownInstancedMesh(mesh);
++        let matrix = false, color = false;
++        geometry.addEventListener('dispose', () => { throw Error('QA geometry listener'); });
++        mesh.instanceMatrix.addEventListener('dispose', () => { throw Error('QA nested matrix listener'); });
++        mesh.instanceMatrix.addEventListener('dispose', () => { matrix = true; });
++        mesh.instanceColor.addEventListener('dispose', () => { color = true; });
++        game.scene.add(mesh); game.renderOnce(); const before = game.renderer.info.memory.geometries;
++        let diagnostics = 0;
++        for (const resource of [mesh, geometry, material]) { try { disposeResource(resource); } catch { diagnostics++; } }
++        assert(matrix && color && diagnostics === 2, 'Nested/unrelated cleanup was skipped.');
++        assert(game.renderer.info.memory.geometries === before - 1, 'Renderer geometry release callback was skipped.');
++        game.scene.remove(mesh);
++      }
++      results.push({ mode, passed: true });
++    } finally {
++      game.terrainEditor.historyChanged = original.history; game.construction.onInvalidate = original.construction; game.updateMapStatus = original.status;
++      game.dispose(); frame.remove();
++    }
++  }
++  return results;
++}
+diff --git a/tests/world/editor-runtime.test.ts b/tests/world/editor-runtime.test.ts
+index a11d4121789e149387fa4276634b3efb35c475cb..b094f800c3910bbb4fbd1a37c49a5c8cb50d4a6e 100644
+--- a/tests/world/editor-runtime.test.ts
++++ b/tests/world/editor-runtime.test.ts
+@@ -106,7 +106,7 @@ test('construction preview and commit agree; occupancy, cancellation, editing sh
+     { commit: () => { throw new Error('fail'); }, rollback: () => {}, dispose: () => {} }]));
+   assert.equal(construction.buildingCount, 1); assert.equal(construction.isBuildMode, true);
+   commitWorldChanges([f.world.prepareReplacement(next), construction.prepareWorldReplacement(next.dimensions)]);
+-  construction.resetForWorldReplacement();
++  construction.resetForWorldReplacement()();
+   assert.equal(construction.buildingCount, 0); assert.equal(construction.isBuildMode, false);
+   construction.setBuildMode(true);
+   const grid = construction.group.getObjectByName('build-grid-1m') as THREE.LineSegments;
+@@ -136,3 +136,49 @@ test('camera mouse, wheel, two-finger gestures survive tool handoff; modal suspe
+   assert.equal(camera.zoomTargetUnits, suspendedZoom);
+   input.dispose(); f.world.dispose();
+ });
++
++test('scene attachment failure preserves terrain history, pending samples, construction and the original grid', () => {
++  const f = fixture(), construction = new ConstructionSystem(f.element, f.camera, () => {}, f.world);
++  construction.setBuildMode(true); f.canvas.dispatchEvent(event('pointerdown')); f.win.dispatchEvent(event('pointerup'));
++  construction.setInteractionEnabled(false);
++  const editor = new TerrainEditorSystem(f.element, f.camera, f.world, () => {}, () => {}); editor.setEnabled(true);
++  f.canvas.dispatchEvent(event('pointerdown')); f.win.dispatchEvent(event('pointerup'));
++  f.canvas.dispatchEvent(event('pointerdown'));
++  const document = f.world.document, heights = [...document.terrain.elevations];
++  const grid = construction.group.getObjectByName('build-grid-1m'), children = [...construction.group.children];
++  const fail = () => { throw new Error('Injected grid attachment failure'); };
++  construction.group.addEventListener('childadded', fail);
++  const next = createFlatPlainWorldDocument({ width: 50, depth: 30 });
++  assert.throws(() => commitWorldChanges([f.world.prepareReplacement(next), construction.prepareWorldReplacement(next.dimensions)]), /grid attachment/);
++  assert.equal(f.world.document, document); assert.deepEqual(document.terrain.elevations, heights);
++  assert.equal(editor.canUndo, true); assert.equal(construction.buildingCount, 1); assert.equal(construction.isBuildMode, true);
++  assert.equal(construction.group.getObjectByName('build-grid-1m'), grid); assert.deepEqual(construction.group.children, children);
++  assert.ok((editor as any).before.size > 0);
++  f.win.dispatchEvent(event('pointerup')); assert.equal(editor.canUndo, true);
++  construction.group.removeEventListener('childadded', fail); editor.dispose(); construction.dispose(); f.world.dispose();
++});
++
++test('post-commit terrain/grid/building disposal failures still allow history, occupancy and construction reset', () => {
++  const f = fixture(), construction = new ConstructionSystem(f.element, f.camera, () => {}, f.world);
++  construction.setBuildMode(true); f.canvas.dispatchEvent(event('pointerdown')); f.win.dispatchEvent(event('pointerup'));
++  construction.setInteractionEnabled(false);
++  const editor = new TerrainEditorSystem(f.element, f.camera, f.world, () => {}, () => {}); editor.setEnabled(true);
++  f.canvas.dispatchEvent(event('pointerdown')); f.win.dispatchEvent(event('pointerup')); assert.equal(editor.canUndo, true);
++  const fail = () => { throw new Error('Injected old resource cleanup'); };
++  f.world.terrainMesh.geometry.addEventListener('dispose', fail);
++  const grid = construction.group.getObjectByName('build-grid-1m') as THREE.LineSegments;
++  grid.geometry.addEventListener('dispose', fail);
++  const building = construction.group.getObjectByName('test-industrial-workshop')!;
++  (building.children[0] as THREE.Mesh).geometry.addEventListener('dispose', fail);
++  const next = createFlatPlainWorldDocument({ width: 50, depth: 30 });
++  const result = commitWorldChanges([f.world.prepareReplacement(next), construction.prepareWorldReplacement(next.dimensions)]);
++  assert.equal(result.cleanupErrors.length, 2);
++  editor.resetForWorldReplacement(); const cleanupConstruction = construction.resetForWorldReplacement();
++  assert.throws(cleanupConstruction, /cleanup/i); assert.equal(editor.canUndo, false); assert.equal(editor.canRedo, false);
++  assert.equal(construction.buildingCount, 0); assert.equal(construction.isBuildMode, false); assert.equal(building.parent, null);
++  assert.equal(f.world.document.dimensions.width, 50);
++  // No stale occupied cells prevent placement in the new world.
++  editor.setEnabled(false); construction.setInteractionEnabled(true); construction.setBuildMode(true);
++  f.canvas.dispatchEvent(event('pointerdown')); f.win.dispatchEvent(event('pointerup')); assert.equal(construction.buildingCount, 1);
++  editor.dispose(); construction.dispose(); f.world.dispose();
++});
+diff --git a/tests/world/world-replacement.test.ts b/tests/world/world-replacement.test.ts
+index e8bacc4d232b5e54360fb36e0cdc2e01ef3171c0..d9270ffa1540eb61af504d36188c77f964f7188a 100644
+--- a/tests/world/world-replacement.test.ts
++++ b/tests/world/world-replacement.test.ts
+@@ -5,6 +5,8 @@ import { createFlatPlainWorldDocument } from '../../src/world/model/WorldDefault
+ import { World } from '../../src/game/World.ts';
+ import { CameraController } from '../../src/game/CameraController.ts';
+ import { commitWorldChanges } from '../../src/game/WorldReplacement.ts';
++import { disposeResource, ownResource } from '../../src/game/WorldReplacement.ts';
++import { BufferGeometry } from 'three';
+ 
+ test('default terrain/perimeter geometry, colours and instance buffers exactly match M4 baseline', () => {
+   const world = new World(createFlatPlainWorldDocument());
+@@ -68,3 +70,102 @@ test('camera preserves default framing and can fit a 500x400 map in both portrai
+     assert.ok(camera.camera.far > 1800);
+   }
+ });
++
++test('throwing childadded during world activation restores old scene children and disposes detached candidates', () => {
++  const world = new World(createFlatPlainWorldDocument({ width: 32, depth: 24 }));
++  const document = world.document, mesh = world.terrainMesh, children = [...world.group.children];
++  let candidate: typeof mesh | undefined, candidateDisposed = false;
++  world.group.addEventListener('childadded', event => {
++    if (!children.includes(event.child)) {
++      candidate = event.child as typeof mesh;
++      candidate.geometry?.addEventListener('dispose', () => { candidateDisposed = true; });
++      throw new Error('Injected childadded failure');
++    }
++  });
++  assert.throws(() => commitWorldChanges([world.prepareReplacement(createFlatPlainWorldDocument({ width: 40, depth: 28 }))]), /childadded/);
++  assert.equal(world.document, document); assert.equal(world.terrainMesh, mesh);
++  assert.deepEqual(world.group.children, children);
++  assert.ok(children.every(child => child.parent === world.group));
++  assert.equal(candidate?.parent, null); assert.equal(candidateDisposed, true);
++  world.dispose();
++});
++
++test('resource-disposal listener failure after activation does not report activation failure', () => {
++  const world = new World(createFlatPlainWorldDocument({ width: 32, depth: 24 }));
++  let perimeterDisposed = false, materialDisposed = false, nextDisposed = false;
++  (world.group.getObjectByName('perimeter-ground') as typeof world.terrainMesh).geometry.addEventListener('dispose', () => { perimeterDisposed = true; });
++  (world.terrainMesh.material as import('three').Material).addEventListener('dispose', () => { materialDisposed = true; });
++  world.terrainMesh.geometry.addEventListener('dispose', () => { throw new Error('Injected disposal failure'); });
++  const result = commitWorldChanges([world.prepareReplacement(createFlatPlainWorldDocument({ width: 40, depth: 28 })),
++    { commit: () => {}, rollback: () => {}, dispose: () => { nextDisposed = true; } }]);
++  assert.equal(result.cleanupErrors.length, 1);
++  assert.equal(perimeterDisposed, true); assert.equal(materialDisposed, true); assert.equal(nextDisposed, true);
++  assert.equal(world.document.dimensions.width, 40);
++  world.dispose();
++});
++
++test('a failing dispose listener does not skip renderer-like release or later listeners on the same resource', () => {
++  const geometry = ownResource(new BufferGeometry()); const original = geometry.dispatchEvent;
++  let release = 0, last = 0;
++  geometry.addEventListener('dispose', () => { throw new Error('First listener failure'); });
++  geometry.addEventListener('dispose', () => { release++; });
++  geometry.addEventListener('dispose', () => { throw new Error('Second listener failure'); });
++  geometry.addEventListener('dispose', () => { last++; });
++  assert.throws(() => disposeResource(geometry), error => { assert.ok(error instanceof AggregateError); assert.equal(error.errors.length, 2); return true; });
++  assert.equal(release, 1); assert.equal(last, 1); assert.equal(geometry.dispatchEvent, original);
++  assert.equal(Object.hasOwn(geometry, 'dispatchEvent'), false);
++});
++
++test('secondary rollback/disposal errors do not skip restoring the world or cleaning later participants', () => {
++  const world = new World(createFlatPlainWorldDocument({ width: 32, depth: 24 }));
++  const document = world.document, mesh = world.terrainMesh, children = [...world.group.children];
++  let cleaned = false;
++  assert.throws(() => commitWorldChanges([world.prepareReplacement(createFlatPlainWorldDocument({ width: 40, depth: 28 })),
++    { commit: () => { throw new Error('Primary failure'); }, rollback: () => { throw new Error('Secondary rollback'); }, dispose: () => { throw new Error('Secondary cleanup'); } },
++    { commit: () => {}, rollback: () => {}, dispose: () => { cleaned = true; } }]), error => {
++    assert.ok(error instanceof AggregateError); assert.match(error.message, /Primary failure/); assert.equal(error.errors.length, 3); return true;
++  });
++  assert.equal(world.document, document); assert.equal(world.terrainMesh, mesh); assert.deepEqual(world.group.children, children);
++  assert.equal(cleaned, true); world.dispose();
++});
++
++test('second candidate attachment and old-child removal failures restore exact parent/child state', () => {
++  for (const eventName of ['childadded', 'childremoved'] as const) {
++    const world = new World(createFlatPlainWorldDocument({ width: 32, depth: 24 }));
++    const document = world.document, children = [...world.group.children]; let events = 0;
++    const fail = () => { events++; if (eventName === 'childremoved' || events === 2) throw new Error('Scene listener failure'); };
++    world.group.addEventListener(eventName, fail);
++    assert.throws(() => commitWorldChanges([world.prepareReplacement(createFlatPlainWorldDocument({ width: 40, depth: 28 }))]), /Scene listener/);
++    assert.equal(world.document, document); assert.deepEqual(world.group.children, children);
++    assert.ok(children.every(child => child.parent === world.group));
++    world.group.removeEventListener(eventName, fail); world.dispose();
++  }
++});
++
++test('viewport resize preserves intentional close-up and pan while allowing a full-map zoom-out', () => {
++  const camera = new CameraController(); camera.setViewport(844, 390);
++  camera.setWorldDimensions({ width: 500, depth: 400, maxElevation: 100 }, true); camera.update(2);
++  camera.setZoom(90); camera.panByPixels(10, 15, 390); camera.update(3);
++  const center = (camera as any).centerTarget.clone();
++  camera.setViewport(390, 844);
++  assert.equal(camera.zoomTargetUnits, 90); assert.ok((camera as any).centerTarget.equals(center));
++  camera.setZoom(Infinity); assert.ok(camera.zoomTargetUnits > 770);
++});
++
++test('orientation resize preserves fitted map and updates the zoom ceiling in both camera views', () => {
++  for (const mode of ['isometric', 'top'] as const) {
++    const camera = new CameraController(); camera.setViewport(844, 390); camera.setViewMode(mode);
++    camera.setWorldDimensions({ width: 500, depth: 400, maxElevation: 100 }, true); camera.update(2);
++    for (const [width, height] of [[390, 844], [844, 390], [390, 844]]) {
++      camera.setViewport(width!, height!); camera.update(2); camera.camera.updateMatrixWorld();
++      const cornersVisible = () => [[-250, -200], [-250, 200], [250, -200], [250, 200]].every(([x, z]) => {
++        const p = camera.camera.position.clone().set(x!, 0, z!).project(camera.camera);
++        return Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1;
++      });
++      assert.equal(cornersVisible(), true, `${mode} fitted at ${width}x${height}`);
++      camera.setZoom(Infinity); camera.update(3); camera.camera.updateMatrixWorld();
++      assert.equal(cornersVisible(), true, `${mode} zoom ceiling at ${width}x${height}`);
++      camera.fitMap(); camera.update(2);
++    }
++  }
++});
+diff --git a/tests/world/world-storage.test.ts b/tests/world/world-storage.test.ts
+index 2151188a4fcd24bb328756aeb6cdc428be441567..e27f1e36cb1a0c2c7da24911fb98d89f142133f6 100644
+--- a/tests/world/world-storage.test.ts
++++ b/tests/world/world-storage.test.ts
+@@ -1,10 +1,12 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import { createFlatPlainWorldDocument } from '../../src/world/model/WorldDefaults.ts';
+-import { ACTIVE_MAP_KEY, BACKUP_MAP_KEY, LEGACY_MAP_KEY, restoreSavedWorld, saveActiveWorld, type WorldStorage } from '../../src/world/serialization/BrowserWorldStore.ts';
++import { ACTIVE_MAP_KEY, BACKUP_MAP_KEY, LEGACY_MAP_KEY, COMMIT_PREFIX, restoreSavedWorld, saveActiveWorld, type WorldStorage } from '../../src/world/serialization/BrowserWorldStore.ts';
+ 
+ class MemoryStorage implements WorldStorage {
+   data = new Map<string, string>();
++  get length() { return this.data.size; }
++  key(index: number) { return [...this.data.keys()][index] ?? null; }
+   fail: (key: string) => boolean = () => false;
+   getItem(key: string) { return this.data.get(key) ?? null; }
+   setItem(key: string, value: string) { if (this.fail(key)) throw new Error('Quota exceeded'); this.data.set(key, value); }
+@@ -42,7 +44,7 @@ test('missing/corrupt snapshots and manifest recover the prior valid map without
+     else if (failure === 'missing') storage.data.delete(pointer.current);
+     else storage.data.set(ACTIVE_MAP_KEY, 'broken manifest');
+     const before = new Map(storage.data);
+-    assert.equal(restoreSavedWorld(storage).document?.metadata.name, 'A');
++    assert.equal(restoreSavedWorld(storage).document?.metadata.name, failure === 'manifest' ? 'B' : 'A');
+     assert.ok(restoreSavedWorld(storage).warning);
+     assert.deepEqual(storage.data, before);
+   }
+@@ -56,7 +58,7 @@ test('legacy V1 save migrates; empty/disabled/malformed storage safely falls bac
+   assert.equal(restoreSavedWorld(storage).document?.schemaVersion, 2);
+   storage.data.set(LEGACY_MAP_KEY, 'broken');
+   assert.equal(restoreSavedWorld(storage).document, null);
+-  const disabled: WorldStorage = { getItem: () => { throw new Error('Access denied'); }, setItem: () => { throw new Error('Access denied'); }, removeItem: () => {} };
++  const disabled: WorldStorage = { length: 0, key: () => null, getItem: () => { throw new Error('Access denied'); }, setItem: () => { throw new Error('Access denied'); }, removeItem: () => {} };
+   assert.equal(restoreSavedWorld(disabled).document, null);
+   assert.ok(restoreSavedWorld(disabled).warning);
+ });
+@@ -67,3 +69,62 @@ test('invalid save never touches storage and does not replace the prior valid ma
+   assert.throws(() => saveActiveWorld(storage, invalid), /Invalid world document/);
+   assert.deepEqual(storage.data, before);
+ });
++
++test('corrupt and missing manifests do not accumulate snapshots across recovery/save cycles', () => {
++  for (const failure of ['corrupt', 'missing']) {
++    const storage = new MemoryStorage(); saveActiveWorld(storage, document('A')); saveActiveWorld(storage, document('B'));
++    for (const name of ['C', 'D', 'E']) {
++      if (failure === 'corrupt') storage.data.set(ACTIVE_MAP_KEY, 'broken');
++      else storage.data.delete(ACTIVE_MAP_KEY);
++      const recovered = restoreSavedWorld(storage).document;
++      assert.ok(recovered);
++      saveActiveWorld(storage, document(name));
++      assert.equal(restoreSavedWorld(storage).document?.mapId, name);
++      const manifest = JSON.parse(storage.getItem(ACTIVE_MAP_KEY)!);
++      assert.equal(JSON.parse(storage.getItem(manifest.previous)!).mapId, recovered.mapId);
++      assert.equal([...storage.data.keys()].filter(key => key.startsWith('tfa-map:snapshot:')).length, 2);
++    }
++  }
++});
++
++test('both missing/corrupt manifests salvage owned snapshots read-only and retain the salvaged predecessor on save', () => {
++  for (const mode of ['corrupt', 'missing']) {
++    const storage = new MemoryStorage(); saveActiveWorld(storage, document('A')); saveActiveWorld(storage, document('B'));
++    for (const key of [ACTIVE_MAP_KEY, BACKUP_MAP_KEY]) {
++      if (mode === 'missing') storage.data.delete(key); else storage.data.set(key, 'broken');
++    }
++    const before = new Map(storage.data), recovered = restoreSavedWorld(storage).document;
++    assert.ok(recovered); assert.deepEqual(storage.data, before);
++    saveActiveWorld(storage, document('C'));
++    const current = JSON.parse(storage.getItem(ACTIVE_MAP_KEY)!);
++    assert.equal(JSON.parse(storage.getItem(current.previous)!).mapId, recovered.mapId);
++    assert.equal([...storage.data.keys()].filter(key => key.startsWith('tfa-map:snapshot:')).length, 2);
++  }
++});
++
++test('quota failures after corrupt-manifest recovery never delete old snapshots or the only valid recovery copy', () => {
++  for (const fail of [(key: string) => key.startsWith('tfa-map:snapshot:'), (key: string) => key === BACKUP_MAP_KEY, (key: string) => key === ACTIVE_MAP_KEY]) {
++    const storage = new MemoryStorage(); saveActiveWorld(storage, document('A')); saveActiveWorld(storage, document('B'));
++    storage.data.set(ACTIVE_MAP_KEY, 'broken'); storage.data.set('unrelated:user-data', 'keep');
++    const snapshots = new Map([...storage.data].filter(([key]) => key.startsWith('tfa-map:snapshot:')));
++    const recovered = restoreSavedWorld(storage).document;
++    storage.fail = fail;
++    assert.throws(() => saveActiveWorld(storage, document('C')), /previous valid save is unchanged/);
++    for (const [key, value] of snapshots) assert.equal(storage.getItem(key), value);
++    assert.equal(restoreSavedWorld(storage).document?.mapId, recovered?.mapId);
++    assert.equal(storage.getItem('unrelated:user-data'), 'keep');
++  }
++});
++
++test('legacy recovery remains a valid predecessor and unrelated keys survive pruning', () => {
++  const storage = new MemoryStorage(); storage.data.set(LEGACY_MAP_KEY, JSON.stringify(document('Legacy')));
++  storage.data.set('user:keep', 'data');
++  saveActiveWorld(storage, document('A'));
++  assert.equal(restoreSavedWorld(storage).warning, undefined);
++  const manifest = JSON.parse(storage.getItem(ACTIVE_MAP_KEY)!);
++  storage.data.set(manifest.current, 'broken');
++  assert.equal(restoreSavedWorld(storage).document?.mapId, 'Legacy');
++  saveActiveWorld(storage, document('B')); saveActiveWorld(storage, document('C'));
++  assert.equal(storage.getItem('user:keep'), 'data'); assert.ok(storage.getItem(LEGACY_MAP_KEY));
++  assert.equal([...storage.data.keys()].filter(key => key.startsWith('tfa-map:snapshot:')).length, 3, 'Corrupt snapshot is retained for explicit recovery.');
++});

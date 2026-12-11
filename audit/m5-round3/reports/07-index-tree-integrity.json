@@ -1,0 +1,12 @@
+{
+  "indexPath": ".git/index",
+  "indexSHA256Before": "013D2CBCA82AA77386109C9775F9B7EC132B7C5F589BBEA3C805C975CE27D19F",
+  "indexSHA256After": "013D2CBCA82AA77386109C9775F9B7EC132B7C5F589BBEA3C805C975CE27D19F",
+  "expectedIndexSHA256": "013D2CBCA82AA77386109C9775F9B7EC132B7C5F589BBEA3C805C975CE27D19F",
+  "indexUnchanged": true,
+  "computedTree": "c18dd8b3f57e4be500aa5844774030ca2c28541c",
+  "expectedTree": "c18dd8b3f57e4be500aa5844774030ca2c28541c",
+  "treeMatches": true,
+  "indexEntries": 82,
+  "method": "Hash canonical Git tree objects from read-only git ls-files --stage; no Git objects or index written."
+}

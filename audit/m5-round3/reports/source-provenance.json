@@ -1,0 +1,506 @@
+[
+  {
+    "sourcePath": "src/editor/NewMapController.ts",
+    "packagePath": "src/editor/NewMapController.ts",
+    "sourceSHA256": "8E37877172F78DF1F6527F215657579193B94B566991ABA41183684E18FB6D0A",
+    "packageSHA256": "8E37877172F78DF1F6527F215657579193B94B566991ABA41183684E18FB6D0A",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/editor/NewMapDraft.ts",
+    "packagePath": "src/editor/NewMapDraft.ts",
+    "sourceSHA256": "BF556B8DFDE4F5EB2C35DD87BCF571F091A7BC3454860E6E146F124065FC464B",
+    "packageSHA256": "BF556B8DFDE4F5EB2C35DD87BCF571F091A7BC3454860E6E146F124065FC464B",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/editor/TerrainEditorSystem.ts",
+    "packagePath": "src/editor/TerrainEditorSystem.ts",
+    "sourceSHA256": "ADBB6D357B9BB7EDCDC0F87CBE4973EB04284875BD5912C4BAC52C31536F3449",
+    "packageSHA256": "ADBB6D357B9BB7EDCDC0F87CBE4973EB04284875BD5912C4BAC52C31536F3449",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/game/CameraController.ts",
+    "packagePath": "src/game/CameraController.ts",
+    "sourceSHA256": "64206B7DBEA513B1F01FE7C12C8FC54E7B9EED2B44ED945CBBBBBCE8972E275C",
+    "packageSHA256": "64206B7DBEA513B1F01FE7C12C8FC54E7B9EED2B44ED945CBBBBBCE8972E275C",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/game/ConstructionGrid.ts",
+    "packagePath": "src/game/ConstructionGrid.ts",
+    "sourceSHA256": "C4E14E33BE151777204961AFACA966A3CA1C81A66A5A0E23440B6A13467B7202",
+    "packageSHA256": "C4E14E33BE151777204961AFACA966A3CA1C81A66A5A0E23440B6A13467B7202",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/game/ConstructionSystem.ts",
+    "packagePath": "src/game/ConstructionSystem.ts",
+    "sourceSHA256": "B91C976CB5F47E9F9DFFA607BA5576477B914D84B2C509F3972DB608224AFDF9",
+    "packageSHA256": "B91C976CB5F47E9F9DFFA607BA5576477B914D84B2C509F3972DB608224AFDF9",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/game/Game.ts",
+    "packagePath": "src/game/Game.ts",
+    "sourceSHA256": "E1E0EBB675CB6DD3469557523C1C2F72D2BFF2F5223F6C1269DF90860791A1E4",
+    "packageSHA256": "E1E0EBB675CB6DD3469557523C1C2F72D2BFF2F5223F6C1269DF90860791A1E4",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/game/InputController.ts",
+    "packagePath": "src/game/InputController.ts",
+    "sourceSHA256": "0183A11848505A341EB474229AEB652CD196A8AA8C30637B6317993DA484A701",
+    "packageSHA256": "0183A11848505A341EB474229AEB652CD196A8AA8C30637B6317993DA484A701",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/game/Lighting.ts",
+    "packagePath": "src/game/Lighting.ts",
+    "sourceSHA256": "5188B3490A52A24A7A4BDE6D38B787ACF596D43285F0A32FDF31927942CFC664",
+    "packageSHA256": "5188B3490A52A24A7A4BDE6D38B787ACF596D43285F0A32FDF31927942CFC664",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/game/OwnedResources.ts",
+    "packagePath": "src/game/OwnedResources.ts",
+    "sourceSHA256": "E2662B96FD9097A2D32665A3F40868EE0B9C456F215C0C3D1AE3C43CE10DF890",
+    "packageSHA256": "E2662B96FD9097A2D32665A3F40868EE0B9C456F215C0C3D1AE3C43CE10DF890",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/game/Perimeter.ts",
+    "packagePath": "src/game/Perimeter.ts",
+    "sourceSHA256": "E09FB4D8EBE6BACA5A51C83EC28CF0B0D561C0ECD1137C9D9BDE61615DF337E0",
+    "packageSHA256": "E09FB4D8EBE6BACA5A51C83EC28CF0B0D561C0ECD1137C9D9BDE61615DF337E0",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/game/Terrain.ts",
+    "packagePath": "src/game/Terrain.ts",
+    "sourceSHA256": "2C91DEA59BAA7083D437F96A4281FF12593344BD950ACE99186E491C8F409E53",
+    "packageSHA256": "2C91DEA59BAA7083D437F96A4281FF12593344BD950ACE99186E491C8F409E53",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/game/World.ts",
+    "packagePath": "src/game/World.ts",
+    "sourceSHA256": "5F043D1CEB90B8FE27BEC17DDA56C9E1EDEDE89917722B8E952C2F2BA60DFC74",
+    "packageSHA256": "5F043D1CEB90B8FE27BEC17DDA56C9E1EDEDE89917722B8E952C2F2BA60DFC74",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/game/WorldReplacement.ts",
+    "packagePath": "src/game/WorldReplacement.ts",
+    "sourceSHA256": "A5C831C945EC4322587E82AAE93C16455655E94D87C6BBD63E4F0466A760A739",
+    "packageSHA256": "A5C831C945EC4322587E82AAE93C16455655E94D87C6BBD63E4F0466A760A739",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/game/config.ts",
+    "packagePath": "src/game/config.ts",
+    "sourceSHA256": "92C510F8D88DDF9675BC51606AFBF55D68F1C1C31224DFB002A4D5503251115E",
+    "packageSHA256": "92C510F8D88DDF9675BC51606AFBF55D68F1C1C31224DFB002A4D5503251115E",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/game/materials.ts",
+    "packagePath": "src/game/materials.ts",
+    "sourceSHA256": "B54054E94DF6544012B5024313DB84F4D0169611A4D98AAC4C3FF40656EC9C87",
+    "packageSHA256": "B54054E94DF6544012B5024313DB84F4D0169611A4D98AAC4C3FF40656EC9C87",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/game/random.ts",
+    "packagePath": "src/game/random.ts",
+    "sourceSHA256": "540AC1ED29C8CD07D88BD94445685D9DBA3590997BDB58B899CC1EC6086FE94C",
+    "packageSHA256": "540AC1ED29C8CD07D88BD94445685D9DBA3590997BDB58B899CC1EC6086FE94C",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/main.ts",
+    "packagePath": "src/main.ts",
+    "sourceSHA256": "6E9A753079852DEE02ACD795579618C403EFFFD77F8E31ED36680C67B7592D2A",
+    "packageSHA256": "6E9A753079852DEE02ACD795579618C403EFFFD77F8E31ED36680C67B7592D2A",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/styles/main.css",
+    "packagePath": "src/styles/main.css",
+    "sourceSHA256": "B62C1A1CC7806BF1294157578E29D6E289E029ECDE3B243EE3EC5C9B1F11B809",
+    "packageSHA256": "B62C1A1CC7806BF1294157578E29D6E289E029ECDE3B243EE3EC5C9B1F11B809",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/world/geometry/ExactNumbers.ts",
+    "packagePath": "src/world/geometry/ExactNumbers.ts",
+    "sourceSHA256": "3108F28A34904677F7D9E809A9E2A4B8780A26E62493C13F50BBB975793B0D78",
+    "packageSHA256": "3108F28A34904677F7D9E809A9E2A4B8780A26E62493C13F50BBB975793B0D78",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/world/geometry/PolygonGeometry.ts",
+    "packagePath": "src/world/geometry/PolygonGeometry.ts",
+    "sourceSHA256": "C9EE4E2CEC2DE85F638F247DA4CC7E94E0EA6984352EBC6D2A15D5EB09D543C9",
+    "packageSHA256": "C9EE4E2CEC2DE85F638F247DA4CC7E94E0EA6984352EBC6D2A15D5EB09D543C9",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/world/index.ts",
+    "packagePath": "src/world/index.ts",
+    "sourceSHA256": "26A1870D248F0AC494F1F09DEAB13EF886F73F0BE6B03BC99F8C03DC84153701",
+    "packageSHA256": "26A1870D248F0AC494F1F09DEAB13EF886F73F0BE6B03BC99F8C03DC84153701",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/world/model/WorldBuildability.ts",
+    "packagePath": "src/world/model/WorldBuildability.ts",
+    "sourceSHA256": "BA716920723FFCA0E7A4535FF82F9D935EE03CBFF782758442F76FA347474EE3",
+    "packageSHA256": "BA716920723FFCA0E7A4535FF82F9D935EE03CBFF782758442F76FA347474EE3",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/world/model/WorldCoordinates.ts",
+    "packagePath": "src/world/model/WorldCoordinates.ts",
+    "sourceSHA256": "7C37D89796780FB6A27E6254339C1065EDAEF2F1FC9B17AE9159ADA161BF63C8",
+    "packageSHA256": "7C37D89796780FB6A27E6254339C1065EDAEF2F1FC9B17AE9159ADA161BF63C8",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/world/model/WorldDefaults.ts",
+    "packagePath": "src/world/model/WorldDefaults.ts",
+    "sourceSHA256": "F2558C7B5CE7DB3A62A0AB5E13446EF98C27AAD524BE65FD9194F105150B74C0",
+    "packageSHA256": "F2558C7B5CE7DB3A62A0AB5E13446EF98C27AAD524BE65FD9194F105150B74C0",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/world/model/WorldDocument.ts",
+    "packagePath": "src/world/model/WorldDocument.ts",
+    "sourceSHA256": "2F9EBBFFEDB18558FD31068E3DA09750B984B66FA1173BE4256D4840E60B74F9",
+    "packageSHA256": "2F9EBBFFEDB18558FD31068E3DA09750B984B66FA1173BE4256D4840E60B74F9",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/world/model/WorldJsonBudget.ts",
+    "packagePath": "src/world/model/WorldJsonBudget.ts",
+    "sourceSHA256": "756F168CED958132718DF1D00DDE93FCD63834A922CD03FA7A748DE4A1C7DD1F",
+    "packageSHA256": "756F168CED958132718DF1D00DDE93FCD63834A922CD03FA7A748DE4A1C7DD1F",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/world/model/WorldJsonData.ts",
+    "packagePath": "src/world/model/WorldJsonData.ts",
+    "sourceSHA256": "08423ED36D2D21A9797BFA449CB175BA5EA5952099106144467CA31B4E6CE213",
+    "packageSHA256": "08423ED36D2D21A9797BFA449CB175BA5EA5952099106144467CA31B4E6CE213",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/world/model/WorldLimits.ts",
+    "packagePath": "src/world/model/WorldLimits.ts",
+    "sourceSHA256": "CBE3E2F6751EFB4A724F04E0E22D9D307428A39404BCF0C580457103451365CF",
+    "packageSHA256": "CBE3E2F6751EFB4A724F04E0E22D9D307428A39404BCF0C580457103451365CF",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/world/model/WorldValidation.ts",
+    "packagePath": "src/world/model/WorldValidation.ts",
+    "sourceSHA256": "AA4F4BAE0336CD10C309CA91487CBE70885ED830E6DA7D1D763D71F948687F39",
+    "packageSHA256": "AA4F4BAE0336CD10C309CA91487CBE70885ED830E6DA7D1D763D71F948687F39",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/world/serialization/BrowserWorldStore.ts",
+    "packagePath": "src/world/serialization/BrowserWorldStore.ts",
+    "sourceSHA256": "1E3BDB369598A579F691902DBB12621C67603C3D9DE32746EA618FDAF0620977",
+    "packageSHA256": "1E3BDB369598A579F691902DBB12621C67603C3D9DE32746EA618FDAF0620977",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/world/serialization/WorldLoader.ts",
+    "packagePath": "src/world/serialization/WorldLoader.ts",
+    "sourceSHA256": "E569D3E17A95A68E0A47D0BF779C47356003DE324F8E70504243648FAFB3904B",
+    "packageSHA256": "E569D3E17A95A68E0A47D0BF779C47356003DE324F8E70504243648FAFB3904B",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/world/serialization/WorldMigrations.ts",
+    "packagePath": "src/world/serialization/WorldMigrations.ts",
+    "sourceSHA256": "61AE72E4D4988F2B475677E71B657FB0A5AB1806CCAD21AE5E3DBE23F3B01F71",
+    "packageSHA256": "61AE72E4D4988F2B475677E71B657FB0A5AB1806CCAD21AE5E3DBE23F3B01F71",
+    "redacted": false
+  },
+  {
+    "sourcePath": "src/world/serialization/WorldSerializer.ts",
+    "packagePath": "src/world/serialization/WorldSerializer.ts",
+    "sourceSHA256": "3559DF09929B1DC0B716C1C3E4175798960736F5562648491BDB28AA1BACE2DF",
+    "packageSHA256": "3559DF09929B1DC0B716C1C3E4175798960736F5562648491BDB28AA1BACE2DF",
+    "redacted": false
+  },
+  {
+    "sourcePath": "tests/browser/m5-browser-qa.js",
+    "packagePath": "tests/browser/m5-browser-qa.js",
+    "sourceSHA256": "FD31B653E12EA796DC7CBF3DE0CD875A12EFB3D953C18343EEE3192E1A8EE31E",
+    "packageSHA256": "FD31B653E12EA796DC7CBF3DE0CD875A12EFB3D953C18343EEE3192E1A8EE31E",
+    "redacted": false
+  },
+  {
+    "sourcePath": "tests/world/editor-runtime.test.ts",
+    "packagePath": "tests/world/editor-runtime.test.ts",
+    "sourceSHA256": "81C5BE70F6A088B94CDE864B74BAA5FCE0E03E15600AA61691CE7E4520DEFC41",
+    "packageSHA256": "81C5BE70F6A088B94CDE864B74BAA5FCE0E03E15600AA61691CE7E4520DEFC41",
+    "redacted": false
+  },
+  {
+    "sourcePath": "tests/world/new-map-draft.test.ts",
+    "packagePath": "tests/world/new-map-draft.test.ts",
+    "sourceSHA256": "1362FEC9D30092444A00A60F5FAD56E3F684A1062347ED664A934B3CC28E8132",
+    "packageSHA256": "1362FEC9D30092444A00A60F5FAD56E3F684A1062347ED664A934B3CC28E8132",
+    "redacted": false
+  },
+  {
+    "sourcePath": "tests/world/round3-reliability.test.ts",
+    "packagePath": "tests/world/round3-reliability.test.ts",
+    "sourceSHA256": "3961B9036018BCD13AA08462F6F4D78A639F6969C96619914339D95FB40F1E71",
+    "packageSHA256": "3961B9036018BCD13AA08462F6F4D78A639F6969C96619914339D95FB40F1E71",
+    "redacted": false
+  },
+  {
+    "sourcePath": "tests/world/world-buildability.test.ts",
+    "packagePath": "tests/world/world-buildability.test.ts",
+    "sourceSHA256": "4CDE29756920E4F8B64D6C0D622E5EE42ABB4B34A526025B6FED8405AD1F01AD",
+    "packageSHA256": "4CDE29756920E4F8B64D6C0D622E5EE42ABB4B34A526025B6FED8405AD1F01AD",
+    "redacted": false
+  },
+  {
+    "sourcePath": "tests/world/world-document.test.ts",
+    "packagePath": "tests/world/world-document.test.ts",
+    "sourceSHA256": "AC4B6524D66436D57F2289D614A19C0CE4289F1FDCCC8EF8A5A7C7176538AB9C",
+    "packageSHA256": "AC4B6524D66436D57F2289D614A19C0CE4289F1FDCCC8EF8A5A7C7176538AB9C",
+    "redacted": false
+  },
+  {
+    "sourcePath": "tests/world/world-migrations.test.ts",
+    "packagePath": "tests/world/world-migrations.test.ts",
+    "sourceSHA256": "CB89792B7B4B6D463A68C07143679961AAC454E55BEB4DF2D2F283C3D42A04CD",
+    "packageSHA256": "CB89792B7B4B6D463A68C07143679961AAC454E55BEB4DF2D2F283C3D42A04CD",
+    "redacted": false
+  },
+  {
+    "sourcePath": "tests/world/world-placement.test.ts",
+    "packagePath": "tests/world/world-placement.test.ts",
+    "sourceSHA256": "E72A62B63BC3DB2620FE36BF0F61AB1C8A6EED7C68F4FDF08AC0BD9629EC89DE",
+    "packageSHA256": "E72A62B63BC3DB2620FE36BF0F61AB1C8A6EED7C68F4FDF08AC0BD9629EC89DE",
+    "redacted": false
+  },
+  {
+    "sourcePath": "tests/world/world-renderer-document.test.ts",
+    "packagePath": "tests/world/world-renderer-document.test.ts",
+    "sourceSHA256": "401A33D899BE32B4948FF2D05889C624C1C631BB0D2697578B56250D1213EA0C",
+    "packageSHA256": "401A33D899BE32B4948FF2D05889C624C1C631BB0D2697578B56250D1213EA0C",
+    "redacted": false
+  },
+  {
+    "sourcePath": "tests/world/world-replacement.test.ts",
+    "packagePath": "tests/world/world-replacement.test.ts",
+    "sourceSHA256": "DCD383AA728E0056C6443E6CF919F07DE352618F66A0506974AD0C631649B9CA",
+    "packageSHA256": "DCD383AA728E0056C6443E6CF919F07DE352618F66A0506974AD0C631649B9CA",
+    "redacted": false
+  },
+  {
+    "sourcePath": "tests/world/world-size-budget.test.ts",
+    "packagePath": "tests/world/world-size-budget.test.ts",
+    "sourceSHA256": "9B18F1C9286F9C1F0F613AFC541521F7B0D1402F652B1A59B9BB1AE567E67FB0",
+    "packageSHA256": "9B18F1C9286F9C1F0F613AFC541521F7B0D1402F652B1A59B9BB1AE567E67FB0",
+    "redacted": false
+  },
+  {
+    "sourcePath": "tests/world/world-storage.test.ts",
+    "packagePath": "tests/world/world-storage.test.ts",
+    "sourceSHA256": "5F816361720462BA791C0D7259E9D60868BD7B52DE79B4E499EE5CE46140ABC2",
+    "packageSHA256": "5F816361720462BA791C0D7259E9D60868BD7B52DE79B4E499EE5CE46140ABC2",
+    "redacted": false
+  },
+  {
+    "sourcePath": "tests/world/world-terrain-editing.test.ts",
+    "packagePath": "tests/world/world-terrain-editing.test.ts",
+    "sourceSHA256": "A61576FABD0F5565B981F01A98562C04B985FEF159A1110F74E73D0B80A73F1D",
+    "packageSHA256": "A61576FABD0F5565B981F01A98562C04B985FEF159A1110F74E73D0B80A73F1D",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/GAME_DESIGN.md",
+    "packagePath": "docs/GAME_DESIGN.md",
+    "sourceSHA256": "D5B859FB80E3CC0E4E880DFBC57E556B06680F8A6305078EF8BD8D4B4BA2E331",
+    "packageSHA256": "D5B859FB80E3CC0E4E880DFBC57E556B06680F8A6305078EF8BD8D4B4BA2E331",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/WORLD_DESIGN.md",
+    "packagePath": "docs/WORLD_DESIGN.md",
+    "sourceSHA256": "1478F8A8A32B121BA309CBFCB8EC2C067FB95906E7BF6F5AA14F6BC3B9902851",
+    "packageSHA256": "1478F8A8A32B121BA309CBFCB8EC2C067FB95906E7BF6F5AA14F6BC3B9902851",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/TERRAIN_SPECIFICATION.md",
+    "packagePath": "docs/TERRAIN_SPECIFICATION.md",
+    "sourceSHA256": "D7CBA65C0D93BE0A6FA1E4E5E3DF1B807F3067E03ECD3BFDEA85972EE5B4DB31",
+    "packageSHA256": "D7CBA65C0D93BE0A6FA1E4E5E3DF1B807F3067E03ECD3BFDEA85972EE5B4DB31",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/ART_DIRECTION.md",
+    "packagePath": "docs/ART_DIRECTION.md",
+    "sourceSHA256": "61CB96DFC62DDA7C314E1B6A5DFA51EEF64CFA8ABC61ACC01D372EC59A56197F",
+    "packageSHA256": "61CB96DFC62DDA7C314E1B6A5DFA51EEF64CFA8ABC61ACC01D372EC59A56197F",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/PERFORMANCE_GUIDELINES.md",
+    "packagePath": "docs/PERFORMANCE_GUIDELINES.md",
+    "sourceSHA256": "894000AD6844B6B34DF9B83929F00B5DB7854B9A8319DB1AB4C8C58DFB6676C4",
+    "packageSHA256": "894000AD6844B6B34DF9B83929F00B5DB7854B9A8319DB1AB4C8C58DFB6676C4",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/TECHNICAL_ARCHITECTURE.md",
+    "packagePath": "docs/TECHNICAL_ARCHITECTURE.md",
+    "sourceSHA256": "DA8E5BA6B1D681754DFE1C3E0E2CFEDB93B699810C2E9436AF91D97572E4BBC2",
+    "packageSHA256": "DA8E5BA6B1D681754DFE1C3E0E2CFEDB93B699810C2E9436AF91D97572E4BBC2",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/WORLD_DOCUMENT_FORMAT.md",
+    "packagePath": "docs/WORLD_DOCUMENT_FORMAT.md",
+    "sourceSHA256": "5D8760AE04D037A63B99AE2A802FEB4F5DF22AD9E4B4EF4410512AD31B168C6D",
+    "packageSHA256": "5D8760AE04D037A63B99AE2A802FEB4F5DF22AD9E4B4EF4410512AD31B168C6D",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/NOVA_MAP_EDITOR_SPECIFICATION.md",
+    "packagePath": "docs/NOVA_MAP_EDITOR_SPECIFICATION.md",
+    "sourceSHA256": "AB42D53F80FD99B1567F3B4167AF2D7E084AA5453689CD100780C26BACB8D66D",
+    "packageSHA256": "AB42D53F80FD99B1567F3B4167AF2D7E084AA5453689CD100780C26BACB8D66D",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/decisions/ADR-005-coordinate-convention.md",
+    "packagePath": "docs/decisions/ADR-005-coordinate-convention.md",
+    "sourceSHA256": "30BF5DA489FC06F855C810B6675401273FD48519AAD10E8E0312D0EF159E21CF",
+    "packageSHA256": "30BF5DA489FC06F855C810B6675401273FD48519AAD10E8E0312D0EF159E21CF",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/decisions/ADR-006-nova-engine-scope.md",
+    "packagePath": "docs/decisions/ADR-006-nova-engine-scope.md",
+    "sourceSHA256": "56AEF8FD9788F38561CDB9B1D275AC262561FA9D6F9A27220E211F40D478C07F",
+    "packageSHA256": "56AEF8FD9788F38561CDB9B1D275AC262561FA9D6F9A27220E211F40D478C07F",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/decisions/ADR-007-flat-plain-map.md",
+    "packagePath": "docs/decisions/ADR-007-flat-plain-map.md",
+    "sourceSHA256": "56267CC45AB75C5B743B902E22BCBDAAC22A0EE12C2F353B57C1B93E9610231E",
+    "packageSHA256": "56267CC45AB75C5B743B902E22BCBDAAC22A0EE12C2F353B57C1B93E9610231E",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/decisions/ADR-008-integrated-nova-map-editor.md",
+    "packagePath": "docs/decisions/ADR-008-integrated-nova-map-editor.md",
+    "sourceSHA256": "8546296102D412FE67308D206F539C98FECF874EB9F1CA8F59B13807FE1E917F",
+    "packageSHA256": "8546296102D412FE67308D206F539C98FECF874EB9F1CA8F59B13807FE1E917F",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/decisions/ADR-009-new-maps-freeform-buildable-areas.md",
+    "packagePath": "docs/decisions/ADR-009-new-maps-freeform-buildable-areas.md",
+    "sourceSHA256": "6A1DC3B67531C70453D0019EA340D7454A84C93C31A3EA12F83EC4FEA76C7BAF",
+    "packageSHA256": "6A1DC3B67531C70453D0019EA340D7454A84C93C31A3EA12F83EC4FEA76C7BAF",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/development/NOVA_MAP_EDITOR_M5_NEW_MAP_SPEC.md",
+    "packagePath": "docs/development/NOVA_MAP_EDITOR_M5_NEW_MAP_SPEC.md",
+    "sourceSHA256": "A88252C242781CD6CECE79B6C967AB5DFDD16287F16E7A7151B1EA6CEFA133A3",
+    "packageSHA256": "A88252C242781CD6CECE79B6C967AB5DFDD16287F16E7A7151B1EA6CEFA133A3",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/development/NOVA_MAP_EDITOR_M5_REPORT.md",
+    "packagePath": "docs/development/NOVA_MAP_EDITOR_M5_REPORT.md",
+    "sourceSHA256": "DDE6A8017F1FE032A7674C3AEE3C4D754FA639E1323C7CD320F925E123E1BB81",
+    "packageSHA256": "9049C5CBBF85C2717DCFA8C17A2D2DC1E57E7C4F3537EACDF92D3E3494FBF538",
+    "redacted": true
+  },
+  {
+    "sourcePath": "docs/development/TEST_REPORTS.md",
+    "packagePath": "docs/development/TEST_REPORTS.md",
+    "sourceSHA256": "5D8783D579BCC52538CAF80CA0CA7C9A2671BBC265612EE1BCA169205D2350F7",
+    "packageSHA256": "5D8783D579BCC52538CAF80CA0CA7C9A2671BBC265612EE1BCA169205D2350F7",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/development/TASK_LOG.md",
+    "packagePath": "docs/development/TASK_LOG.md",
+    "sourceSHA256": "DC769D989870A65F2FC2165E4D74BB0572AD2B63AD137C19A8406CAE9AA23DC8",
+    "packageSHA256": "DC769D989870A65F2FC2165E4D74BB0572AD2B63AD137C19A8406CAE9AA23DC8",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/development/HANDOFF.md",
+    "packagePath": "docs/development/HANDOFF.md",
+    "sourceSHA256": "E93C5CC4C146E71542B792FD9A82EA5290BD7144272F72EE7BA8C99FC490F574",
+    "packageSHA256": "E93C5CC4C146E71542B792FD9A82EA5290BD7144272F72EE7BA8C99FC490F574",
+    "redacted": false
+  },
+  {
+    "sourcePath": "docs/development/ROADMAP.md",
+    "packagePath": "docs/development/ROADMAP.md",
+    "sourceSHA256": "48C2892D360B724AB822EE20DE8D78B780DAA2308BEC9AF1476BFFE7C4D0B3C7",
+    "packageSHA256": "48C2892D360B724AB822EE20DE8D78B780DAA2308BEC9AF1476BFFE7C4D0B3C7",
+    "redacted": false
+  },
+  {
+    "sourcePath": "package.json",
+    "packagePath": "package.json",
+    "sourceSHA256": "73F0E2C7DDBDDE2B5355BDBF28BE352680DCB076D214441289FAC3553EC3151F",
+    "packageSHA256": "73F0E2C7DDBDDE2B5355BDBF28BE352680DCB076D214441289FAC3553EC3151F",
+    "redacted": false
+  },
+  {
+    "sourcePath": "package-lock.json",
+    "packagePath": "package-lock.json",
+    "sourceSHA256": "7D3F19D1416B27B4F6FBA6BF1B72147D053E14F443FA3ADA195A486F03A2367C",
+    "packageSHA256": "7D3F19D1416B27B4F6FBA6BF1B72147D053E14F443FA3ADA195A486F03A2367C",
+    "redacted": false
+  },
+  {
+    "sourcePath": "tsconfig.json",
+    "packagePath": "tsconfig.json",
+    "sourceSHA256": "7C24FAA72059B1824FAE3ECE427C4C93FF3D70790AAC8A8CA9EF9F406E61EC6E",
+    "packageSHA256": "7C24FAA72059B1824FAE3ECE427C4C93FF3D70790AAC8A8CA9EF9F406E61EC6E",
+    "redacted": false
+  },
+  {
+    "sourcePath": "vite.config.ts",
+    "packagePath": "vite.config.ts",
+    "sourceSHA256": "A0C272A01A3B104422A609B0BDF0BFBDCB84E3DBD78BFCD3174E18333DE184DA",
+    "packageSHA256": "A0C272A01A3B104422A609B0BDF0BFBDCB84E3DBD78BFCD3174E18333DE184DA",
+    "redacted": false
+  },
+  {
+    "sourcePath": "index.html",
+    "packagePath": "index.html",
+    "sourceSHA256": "404F31D124E0710F1A7C7382339AB5C77A6BDDC791B8A47E9CC7D4028B4CBB28",
+    "packageSHA256": "404F31D124E0710F1A7C7382339AB5C77A6BDDC791B8A47E9CC7D4028B4CBB28",
+    "redacted": false
+  },
+  {
+    "sourcePath": ".gitignore",
+    "packagePath": ".gitignore",
+    "sourceSHA256": "A1257AE8AAF631DA496918FAD6913ADF92593B1B226335D510BAF655BB770420",
+    "packageSHA256": "A1257AE8AAF631DA496918FAD6913ADF92593B1B226335D510BAF655BB770420",
+    "redacted": false
+  }
+]

@@ -1,0 +1,5 @@
+src/game/OwnedResources.ts
+src/world/model/WorldJsonBudget.ts
+src/world/model/WorldJsonData.ts
+tests/world/round3-reliability.test.ts
+tests/world/world-size-budget.test.ts

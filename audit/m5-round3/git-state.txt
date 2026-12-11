@@ -1,0 +1,75 @@
+Source repository: https://github.com/suremey768-create/THE-FOUNDRY-AGE
+Visibility verified via unauthenticated GitHub API: public
+Source branch: feature/nova-new-map-polygon-build-zones
+Source HEAD: acf5980615749faddc0c0e5cc9a0551bb0f9c450
+Original index SHA-256: 013D2CBCA82AA77386109C9775F9B7EC132B7C5F589BBEA3C805C975CE27D19F
+Original staged tree: c18dd8b3f57e4be500aa5844774030ca2c28541c
+Staged files: 56
+Tracked unstaged files: 31
+Untracked files: 5
+Audit branch: audit/m5-round3-review-package
+Audit commit scope: audit/m5-round3/ only; top-level application files remain at source HEAD.
+
+Original working tree status (read-only capture):
+M  .github/workflows/nova-world-document-verification.yml
+MM CHANGELOG.md
+MM README.md
+M  docs/NOVA_MAP_EDITOR_SPECIFICATION.md
+MM docs/TECHNICAL_ARCHITECTURE.md
+M  docs/TERRAIN_SPECIFICATION.md
+M  docs/WORLD_DESIGN.md
+MM docs/WORLD_DOCUMENT_FORMAT.md
+RM docs/decisions/ADR-008-new-maps-freeform-buildable-areas.md -> docs/decisions/ADR-009-new-maps-freeform-buildable-areas.md
+MM docs/development/HANDOFF.md
+MM docs/development/NOVA_MAP_EDITOR_M5_NEW_MAP_SPEC.md
+AM docs/development/NOVA_MAP_EDITOR_M5_PR_DRAFT.md
+AM docs/development/NOVA_MAP_EDITOR_M5_REPORT.md
+MM docs/development/ROADMAP.md
+MM docs/development/TASK_LOG.md
+MM docs/development/TEST_REPORTS.md
+M  index.html
+M  package-lock.json
+M  package.json
+A  src/editor/NewMapController.ts
+A  src/editor/NewMapDraft.ts
+MM src/editor/TerrainEditorSystem.ts
+MM src/game/CameraController.ts
+M  src/game/ConstructionGrid.ts
+MM src/game/ConstructionSystem.ts
+MM src/game/Game.ts
+M  src/game/InputController.ts
+M  src/game/Lighting.ts
+MM src/game/Perimeter.ts
+MM src/game/Terrain.ts
+MM src/game/World.ts
+AM src/game/WorldReplacement.ts
+ M src/game/materials.ts
+M  src/styles/main.css
+A  src/world/geometry/ExactNumbers.ts
+A  src/world/geometry/PolygonGeometry.ts
+M  src/world/index.ts
+A  src/world/model/WorldBuildability.ts
+A  src/world/model/WorldCoordinates.ts
+MM src/world/model/WorldDefaults.ts
+M  src/world/model/WorldDocument.ts
+AM src/world/model/WorldLimits.ts
+MM src/world/model/WorldValidation.ts
+AM src/world/serialization/BrowserWorldStore.ts
+MM src/world/serialization/WorldLoader.ts
+A  src/world/serialization/WorldMigrations.ts
+MM src/world/serialization/WorldSerializer.ts
+AM tests/browser/m5-browser-qa.js
+AM tests/world/editor-runtime.test.ts
+A  tests/world/new-map-draft.test.ts
+A  tests/world/world-buildability.test.ts
+M  tests/world/world-document.test.ts
+A  tests/world/world-migrations.test.ts
+A  tests/world/world-placement.test.ts
+AM tests/world/world-replacement.test.ts
+AM tests/world/world-storage.test.ts
+M  tests/world/world-terrain-editing.test.ts
+?? src/game/OwnedResources.ts
+?? src/world/model/WorldJsonBudget.ts
+?? src/world/model/WorldJsonData.ts
+?? tests/world/round3-reliability.test.ts
+?? tests/world/world-size-budget.test.ts

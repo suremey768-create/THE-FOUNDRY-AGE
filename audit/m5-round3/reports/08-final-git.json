@@ -1,0 +1,13 @@
+{
+    "Branch":  "feature/nova-new-map-polygon-build-zones",
+    "HEAD":  "acf5980615749faddc0c0e5cc9a0551bb0f9c450",
+    "IndexSHA256":  "013D2CBCA82AA77386109C9775F9B7EC132B7C5F589BBEA3C805C975CE27D19F",
+    "ExpectedIndexSHA256":  "013D2CBCA82AA77386109C9775F9B7EC132B7C5F589BBEA3C805C975CE27D19F",
+    "StagedTree":  "c18dd8b3f57e4be500aa5844774030ca2c28541c",
+    "TreeMatches":  true,
+    "StagedFiles":  56,
+    "UnstagedTrackedFiles":  31,
+    "UntrackedFiles":  5,
+    "WhitespaceCheckUnstaged":  0,
+    "WhitespaceCheckStaged":  0
+}
