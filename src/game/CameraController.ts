@@ -4,8 +4,8 @@ import { CAMERA, WORLD } from './config';
 /**
  * Isometric-style orthographic camera with damped rotation and zoom.
  *
- * - Fixed elevation (35.264 deg = true isometric); the user controls only
- *   azimuth and zoom, which matches the prototype scope (no panning yet).
+ * - Fixed elevation (35.264 deg = true isometric); the user controls azimuth,
+ *   zoom, and a damped map-centre offset.
  * - Zoom changes the orthographic frustum height, not the camera distance,
  *   so the view angle never distorts while zooming.
  * - Input-agnostic: gestures are interpreted by InputController, which only
