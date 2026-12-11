@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - feature/nova-engine-single-repo-baseline
+      - feature/nova-map-editor-design
   push:
     branches:
       - feature/nova-map-editor-world-document

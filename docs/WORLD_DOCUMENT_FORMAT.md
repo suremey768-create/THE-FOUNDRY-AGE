@@ -1,6 +1,6 @@
 # World Document Format — v1
 
-This document defines the logical contract for saved Nova Map Editor worlds. The TypeScript interfaces will be implemented to match this specification. Rendering objects are derived and must never be serialized.
+This document defines the logical contract for saved Nova Map Editor worlds. The TypeScript interfaces, flat default document, validator, JSON serializer and loader are implemented to match this specification. Rendering objects are derived and must never be serialized.
 
 ## Required top-level structure
 
