@@ -1,106 +1,75 @@
 # The Foundry Age
 
-A mobile-first industrial civilization-building game about turning an empty frontier into a thriving industrial empire.
+A mobile-first industrial civilization-building game about turning an empty frontier into a thriving industrial city.
 
-> **Project status:** Terrain prototype implemented and browser-verified  
+> **Project status:** Terrain and camera prototype implemented; construction systems not yet implemented  
 > **Working title:** The Foundry Age  
-> **Rendering technology:** Three.js (r187)  
-> **Application stack:** TypeScript + Vite + npm
+> **Rendering:** Three.js (r187)  
+> **Application:** TypeScript + Vite + npm  
+> **Internal runtime:** Nova Engine, developed in this repository specifically for The Foundry Age
 
 ## Current vision
 
-- Begin with an entirely empty, level building plot.
-- Build and expand an industrial civilization through production, logistics, and progression.
-- Use a clean, readable **realistic low-poly** visual direction.
-- Design for touch-first mobile play, with desktop support considered where practical.
+- Build a stylized isometric industrial city-builder.
+- Use SimCity BuildIt only as a high-level reference for readable city presentation, building scale, colorful environments, and approachable construction interactions.
+- Create an original industrial identity, original assets, UI, economy, and progression.
+- Design for touch-first mobile play, with desktop support where practical.
+- Keep terrain, perimeter, roads, and buildings visually coherent as one world.
 
 ## World baseline
 
-- Buildable area: **256 × 256 metres**, exactly flat, fully buildable from the start (verified from runtime data).
+- Buildable area: **256 × 256 metres**, exactly flat and fully buildable from the start.
 - No pre-placed buildings, roads, farms, or blocking terrain features inside the plot.
-- Decorative vegetation, rocks, and a boundary kerb are restricted to a perimeter outside the buildable area.
-- Daytime lighting is fixed; shadows are soft and economical.
+- The buildable plot and surrounding ground are intended to read as one coherent environment; buildability is enforced by placement rules.
+- Decorative vegetation and rocks remain outside the buildable area.
+- Daytime lighting is fixed for the current prototype; shadows are economical.
 
-## Run the prototype
-Requirements: Node.js ≥ 20.19 and npm.
-
-```bash
-npm install
-npm run dev        # development server (LAN-accessible for on-device testing)
-```
-
-Other commands:
-
-```bash
-npm run typecheck  # tsc --noEmit
-npm run build      # production build to dist/
-npm run preview    # serve the production build locally
-```
-
-URL parameters (used by the automated verification harness):
-
-- `?quality=low|medium|high` — shadow map size / antialias / device-pixel-ratio preset (default `medium`)
-- `?debug=1` — expose the `window.__TFA__` runtime hook (world audits, renderer stats, frame-time measurement)
-
-## Controls
+## Current controls
 
 | Input | Action |
 | --- | --- |
-| Drag (mouse or one finger) | Rotate the camera around the plot |
-| Scroll wheel / trackpad pinch | Zoom in / out |
-| Two-finger pinch | Zoom in / out (touch) |
+| Drag (mouse or one finger) | Rotate the camera |
+| Scroll wheel / trackpad pinch | Zoom |
+| Two-finger pinch | Zoom |
 
 ## Implemented scope
 
-The first runnable prototype contains exactly the terrain slice (ROADMAP Phase 0 + Phase 1 code items):
+The current runnable prototype covers terrain, perimeter, lighting, camera, and input only. It does **not** yet contain buildings, roads, farms, workers, factories, economy, inventory, multiplayer, progression, or build mode.
 
-- Flat 256 × 256 m buildable terrain with procedural grass-and-soil surface colouring (no textures).
-- Decorative outer perimeter: meadow apron, boundary kerb, instanced low-poly trees, bushes, rocks, grass tufts, and limited flowers — all outside the buildable area.
-- Fixed daytime lighting with soft, one-shot shadow maps and configurable quality presets.
-- Isometric orthographic camera with damped rotation and zoom; mouse and touch input.
-- Render-on-demand loop, resize/visibility handling, and full GPU-resource disposal.
+The existing terrain/camera implementation has browser-automated verification recorded in docs/development/TEST_REPORTS.md. Physical-device touch and performance testing remain outstanding.
 
-Not implemented (by design): buildings, roads, farms, workers, factories, economy, inventory, multiplayer, progression, build mode, grid overlay.
+## Run the prototype
 
-## Project structure
+Requirements: Node.js ≥ 20.19 and npm.
 
-```
-index.html
-src/
-  main.ts                 # bootstrap, quality/debug parameters, HMR disposal
-  game/
-    Game.ts               # renderer, scene, render-on-demand loop, resize/visibility
-    World.ts              # world composition + runtime invariants (audits)
-    Terrain.ts            # buildable plot mesh + procedural surface colouring
-    Perimeter.ts          # apron, kerb, instanced decorations + scatter
-    CameraController.ts   # isometric orthographic camera, damped rotation/zoom
-    InputController.ts    # pointer/touch/wheel gestures
-    Lighting.ts           # fixed daytime lights + one-shot soft shadows
-    materials.ts          # shared materials (4 total)
-    config.ts             # world/camera/quality tunables
-    random.ts              # seeded PRNG + value noise
-  styles/main.css
-```
+    npm install
+    npm run dev
+
+Other commands:
+
+    npm run typecheck
+    npm run build
+    npm run preview
+
+Use npm run dev -- --host to make the development server available to a phone on the same local network.
 
 ## Development principles
 
 1. Inspect the repository and current state before changing anything.
-2. Implement the smallest testable slice.
-3. Test on real target mobile devices; do not treat 60 FPS as guaranteed.
-4. Record decisions, assumptions, test evidence, and known limitations.
-5. Do not describe a feature as complete unless implementation and verification support that claim.
+2. Implement the smallest testable vertical slice.
+3. Preserve the approved terrain/camera baseline.
+4. Test on real target mobile devices; do not treat 60 FPS as guaranteed.
+5. Record decisions, assumptions, test evidence, and known limitations.
+6. Do not describe a feature as complete unless implementation and verification support it.
 
 ## Documentation
 
-- [Game design](docs/GAME_DESIGN.md)
-- [World design](docs/WORLD_DESIGN.md)
-- [Terrain specification](docs/TERRAIN_SPECIFICATION.md)
-- [Art direction](docs/ART_DIRECTION.md)
-- [Technical architecture](docs/TECHNICAL_ARCHITECTURE.md)
-- [Performance guidelines](docs/PERFORMANCE_GUIDELINES.md)
-- [Roadmap](docs/development/ROADMAP.md)
-- [Architecture decisions](docs/decisions/) (incl. [ADR-005: coordinate convention](docs/decisions/ADR-005-coordinate-convention.md))
-
-## Immediate next step
-
-Validate the prototype on a representative physical mobile device (TFA-003: agree the device tier, then record frame-time percentiles and thermal behaviour). After that, start Phase 2 (construction foundation) — see [HANDOFF](docs/development/HANDOFF.md).
+- Game design: docs/GAME_DESIGN.md
+- World design: docs/WORLD_DESIGN.md
+- Terrain specification: docs/TERRAIN_SPECIFICATION.md
+- Art direction: docs/ART_DIRECTION.md
+- Technical architecture and Nova Engine scope: docs/TECHNICAL_ARCHITECTURE.md
+- Performance guidelines: docs/PERFORMANCE_GUIDELINES.md
+- Roadmap: docs/development/ROADMAP.md
+- Handoff: docs/development/HANDOFF.md
+- Architecture decisions: docs/decisions/
