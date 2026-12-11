@@ -74,7 +74,9 @@ export class InputController {
   }
 
   private onPointerDown = (event: PointerEvent): void => {
-    if (!this.pointerInputEnabled) return;
+    // In build mode, single-finger gestures belong to placement, but a two-finger
+    // touch gesture remains available for camera pinch zoom/twist rotation.
+    if (!this.pointerInputEnabled && event.pointerType === 'mouse') return;
     // Desktop: left button pans and right button rotates. Touch/pen pans.
     if (event.pointerType === 'mouse' && event.button !== 0 && event.button !== 2) return;
 
@@ -89,7 +91,9 @@ export class InputController {
     }
 
     if (this.pointers.size === 1) {
-      this.mode = event.pointerType === 'mouse' && event.button === 2 ? 'rotate' : 'pan';
+      this.mode = this.pointerInputEnabled
+        ? (event.pointerType === 'mouse' && event.button === 2 ? 'rotate' : 'pan')
+        : 'idle';
       this.activePointerId = event.pointerId;
       // One full drag across the viewport height = one full revolution.
       this.rotatePixelsPerTurn = Math.max(this.canvas.clientHeight, 480);
@@ -105,7 +109,6 @@ export class InputController {
   };
 
   private onPointerMove = (event: PointerEvent): void => {
-    if (!this.pointerInputEnabled) return;
     const point = this.pointers.get(event.pointerId);
     if (!point) return;
 
@@ -149,16 +152,18 @@ export class InputController {
   };
 
   private onPointerUp = (event: PointerEvent): void => {
-    if (!this.pointerInputEnabled) return;
     if (!this.pointers.delete(event.pointerId)) return;
 
     if (this.mode === 'pinch') {
-      if (this.pointers.size === 1) {
-        // One finger remains: resume panning, anchored on it. Its stored
-        // position is its last location, so the pan continues without a jump.
+      if (this.pointers.size === 1 && this.pointerInputEnabled) {
+        // Normal play: one finger remains, so resume panning without a jump.
         const [remainingId] = this.pointers.keys();
         this.mode = 'pan';
         this.activePointerId = remainingId;
+      } else if (this.pointers.size === 1) {
+        // Build mode: don't let the remaining finger move the camera or place twice.
+        this.mode = 'idle';
+        this.activePointerId = null;
       } else {
         this.mode = 'idle';
       }
