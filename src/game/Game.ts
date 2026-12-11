@@ -304,11 +304,11 @@ export class Game {
     this.editorTop?.setAttribute('aria-pressed', String(top));
   }
 
-  private closeEditorPanel(): void {
+  private readonly closeEditorPanel = (): void => {
     this.editorPanel?.setAttribute('hidden', '');
     document.body.classList.remove('editor-open');
     this.editorToggle?.setAttribute('aria-pressed', 'false');
-  }
+  };
 
   private readonly onBuildRotate = (): void => {
     this.construction.rotatePreview();
