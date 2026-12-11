@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - feature/nova-map-editor-world-document
+      - feature/nova-world-renderer-mobile-shell
 
 permissions:
   contents: read
