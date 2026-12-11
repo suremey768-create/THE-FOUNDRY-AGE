@@ -253,8 +253,8 @@ export class ConstructionSystem {
 
     const footprint = this.currentFootprint();
     const anchor = {
-      i: hoveredCell.i - Math.floor(footprint.width / 2),
-      j: hoveredCell.j - Math.floor(footprint.depth / 2),
+      i: Math.round(hit.x + WORLD.plotHalf) - Math.floor(footprint.width / 2),
+      j: Math.round(hit.z + WORLD.plotHalf) - Math.floor(footprint.depth / 2),
     };
     const check = checkPlacement(anchor, footprint, this.occupied);
     this.previewState = { anchor, valid: check.valid };
