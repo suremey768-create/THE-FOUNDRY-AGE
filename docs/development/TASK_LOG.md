@@ -33,3 +33,12 @@
 - **Decision:** Nova Engine is a game-specific runtime layer inside THE-FOUNDRY-AGE. No separate engine repository or general-purpose engine is planned.
 - **Visual direction:** Stylized isometric industrial city-builder. SimCity BuildIt is a high-level reference for readability and presentation only; all game assets, UI, systems, and identity remain original.
 - **Next:** Phase 2 construction foundation, beginning with grid/footprint rules and a placement preview.
+
+
+## TFA-008 — Flat-plain construction vertical slice
+- **Status:** Implemented on feature branch; verification pending.
+- **Scope:** 1 m logical grid, build-mode overlay, workshop placement preview, snapping, rotation, bounds/occupancy checks, placement, selection, and demolition.
+- **Implementation:** `src/game/ConstructionGrid.ts`, `src/game/ConstructionSystem.ts`, Game/InputController integration, and construction HUD.
+- **Prototype footprint:** 12 × 10 m, with 90-degree rotation; this remains provisional pending representative building/content validation.
+- **Safety:** Grid and construction objects are separate from the terrain mesh; no terrain vertices or baseline branch are changed.
+- **Next:** Run typecheck/build, verify boundary/overlap/rotation/selection/demolition cases in browser, then inspect preview deployment. Physical-device performance and real touch testing remain unverified.
