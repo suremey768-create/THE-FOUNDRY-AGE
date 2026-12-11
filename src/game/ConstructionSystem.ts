@@ -102,7 +102,7 @@ export class ConstructionSystem {
     this.preview.visible = enabled && this.previewState.anchor !== null;
     this.rotation = 0;
     this.updatePreviewGeometry();
-    if (!enabled) this.clearSelection();
+    this.clearSelection();
     this.onInvalidate();
   }
 
