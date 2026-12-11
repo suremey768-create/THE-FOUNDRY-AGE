@@ -72,8 +72,10 @@ export class CameraController {
     // Camera screen-right and the horizontal projection of screen-up.
     const rightX = cosAzimuth;
     const rightZ = -sinAzimuth;
-    const upX = -sinAzimuth * sinElevation;
-    const upZ = -cosAzimuth * sinElevation;
+    // A ground-plane move toward/away from the camera projects vertically
+    // by sin(elevation), so compensate to preserve pixel-accurate dragging.
+    const upX = -sinAzimuth / sinElevation;
+    const upZ = -cosAzimuth / sinElevation;
 
     this.centerTarget.x += -deltaX * unitsPerPixel * rightX - deltaY * unitsPerPixel * upX;
     this.centerTarget.z += -deltaX * unitsPerPixel * rightZ - deltaY * unitsPerPixel * upZ;
