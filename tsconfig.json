@@ -17,6 +17,7 @@
     "useDefineForClassFields": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
 
     "noEmit": true
   },

@@ -1,4 +1,4 @@
-import { WORLD_SCHEMA_VERSION, type WorldDocumentV1, type WorldPoint2, type WorldPoint3 } from './WorldDocument';
+import { WORLD_SCHEMA_VERSION, type WorldDocumentV1, type WorldPoint2, type WorldPoint3 } from './WorldDocument.ts';
 
 export interface WorldValidationIssue { path: string; code: string; message: string; }
 export interface WorldValidationOptions {

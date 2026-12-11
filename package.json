@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
+    "test:world": "node --experimental-strip-types --test tests/world/*.test.ts",
     "build": "vite build",
     "preview": "vite preview"
   },
