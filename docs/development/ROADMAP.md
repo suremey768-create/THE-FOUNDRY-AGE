@@ -15,14 +15,16 @@
 - [ ] Validate touch behavior on physical devices (synthetic-event verification done; real devices pending TFA-003)
 - [ ] Record performance measurements on physical devices (headless data is not a substitute)
 
-## Phase 2 — Construction foundation (next)
-- [ ] Define grid cell size and building footprint data using ADR-005 coordinates
-- [ ] Implement build-mode grid overlay that does not alter the world ground
-- [ ] Implement a translucent placement preview with valid/invalid states
-- [ ] Implement snapping, rotation, bounds checks, and occupied-cell validation
-- [ ] Place, select, and remove a test building
-- [ ] Create one representative stylized industrial workshop/foundry asset or validated blockout
-- [ ] Verify building ground contact, scale, camera readability, and mobile performance
+## Phase 2 — Construction foundation
+- [x] Define provisional 1 m grid and 12 × 10 m workshop footprint using ADR-005 coordinates
+- [x] Implement build-mode grid overlay as a separate scene object; terrain geometry remains unchanged
+- [x] Implement translucent green/red workshop placement preview
+- [x] Implement cell snapping, 90-degree footprint rotation, plot-boundary checks, and occupied-cell validation
+- [x] Place, select, and demolish a test workshop blockout
+- [x] Create a lightweight stylized industrial workshop blockout with foundation, walls, roof, vent, and chimney
+- [ ] Verify build/typecheck, automated placement edge cases, visual scale, camera readability, and physical-device performance
+
+**Implementation status:** First vertical slice committed on `feature/nova-engine-single-repo-baseline`. Runtime/build verification is pending; do not treat Phase 2 as QA-complete.
 
 ## Phase 3 — Economy prototype
 - [ ] Validate one small production and logistics loop using the test building
