@@ -7,13 +7,13 @@ This document defines the logical contract for saved Nova Map Editor worlds. The
 ```ts
 interface WorldDocumentV1 {
   schemaVersion: 1;
-  mapId: string;                 // stable UUID
+  mapId: string;
   metadata: {
     name: string;
     description?: string;
     tags: string[];
-    createdAt: string;           // ISO-8601
-    updatedAt: string;           // ISO-8601
+    createdAt: string;
+    updatedAt: string;
   };
   coordinateSystem: {
     units: "metres";
@@ -23,21 +23,21 @@ interface WorldDocumentV1 {
     zAxis: "south";
   };
   dimensions: {
-    width: number;               // integer metres
-    depth: number;               // integer metres
+    width: number;
+    depth: number;
     maxElevation: number;
   };
   terrain: {
     sampleSpacing: 1;
-    width: number;               // dimensions.width + 1
-    depth: number;               // dimensions.depth + 1
+    width: number;
+    depth: number;
     elevationEncoding: "int16-decimetres";
     elevationOffsetMetres: number;
-    elevations: number[];        // row-major signed integer samples
+    elevations: number[];
     paint: {
       cellSize: 1;
-      materialPalette: string[]; // stable material IDs
-      materialIndices: number[]; // row-major, width * depth
+      materialPalette: string[];
+      materialIndices: number[];
     };
   };
   waterBodies: WaterBody[];
@@ -88,4 +88,3 @@ All IDs are stable strings. All numeric values must be finite. Geometry must be 
 ## Compatibility
 
 The first migration path is from the current hard-coded flat-plain runtime to a generated v1 flat document. The generated document must preserve 256 × 256 m dimensions, Y=0 elevation, coordinate origin, and current visual surface defaults. The existing game must continue to load the same default map before editor features are enabled.
-```
