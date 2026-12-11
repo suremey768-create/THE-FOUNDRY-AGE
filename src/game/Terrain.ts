@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { WorldDocumentV1 } from '../world/model/WorldDocument.ts';
-import { WORLD } from './config';
 import { fbm2, hash2, smoothstep } from './random';
 
 /**
