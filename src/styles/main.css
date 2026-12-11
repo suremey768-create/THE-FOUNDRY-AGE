@@ -1,0 +1,85 @@
+/* The Foundry Age — terrain prototype styles. */
+
+:root {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  height: 100%;
+  /* Prevent browser pull-to-refresh gestures over the game. */
+  overscroll-behavior: none;
+}
+
+body {
+  margin: 0;
+  /* position: fixed removes iOS Safari rubber-band scrolling. */
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #b7cddc;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app {
+  position: absolute;
+  inset: 0;
+}
+
+#app canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* The game owns all touch gestures; the page must never scroll over it. */
+  touch-action: none;
+}
+
+/* Minimal unobtrusive title overlay. */
+.hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    0 max(16px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+.hud h1 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 3px rgba(28, 46, 38, 0.6);
+}
+
+.hud .hint {
+  margin: 4px 0 0;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.6);
+  text-shadow: 0 1px 2px rgba(28, 46, 38, 0.55);
+}
+
+/* Shown only when WebGL initialization fails. */
+.webgl-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  font-size: 14px;
+  color: #2c3a31;
+}
