@@ -62,6 +62,14 @@
 - [ ] Browser and touch QA
 - [ ] Physical-device performance and memory profiling
 
+## Phase 9 — New map and freeform construction regions (M5)
+- [ ] Add versioned buildability polygons to the canonical world document
+- [ ] Migrate existing maps as fully buildable
+- [ ] Add New Map workflow with dimension and sample-budget validation
+- [ ] Add touch/mouse polygon drawing, editing, multiple allowed regions and restricted regions
+- [ ] Validate complete building footprints against allowed/restricted polygons
+- [ ] Add geometry, migration, creation and placement regression tests
+
 ## Delivery rule
 
 Each phase should produce a testable increment. The full v1 toolset is the target, but do not implement every tool in one untestable change. Preserve the approved flat-plain map and the reviewed construction baseline. Do not merge branches without explicit approval.
