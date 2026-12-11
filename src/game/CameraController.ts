@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAMERA, WORLD } from './config';
+import { CAMERA, WORLD } from './config.ts';
 
 /**
  * Isometric-style orthographic camera with damped rotation and zoom.
@@ -22,7 +22,9 @@ export class CameraController {
   private readonly center = new THREE.Vector3();
   private readonly centerTarget = new THREE.Vector3();
   private viewportInitialized = false;
-  private readonly elevation = THREE.MathUtils.degToRad(CAMERA.elevationDeg);
+  private elevation = THREE.MathUtils.degToRad(CAMERA.elevationDeg);
+  private elevationTarget = this.elevation;
+  private viewMode: 'isometric' | 'top' = 'isometric';
 
   constructor() {
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, CAMERA.near, CAMERA.far);
@@ -53,6 +55,14 @@ export class CameraController {
     this.applyProjection();
   }
 
+  /** Switch between the standard isometric and orthographic top-down views. */
+  setViewMode(mode: 'isometric' | 'top'): void {
+    this.viewMode = mode;
+    this.elevationTarget = THREE.MathUtils.degToRad(mode === 'top' ? 89.5 : CAMERA.elevationDeg);
+  }
+
+  get currentViewMode(): 'isometric' | 'top' { return this.viewMode; }
+
   /** Rotate the view target by a delta (radians; positive = anticlockwise seen from above). */
   rotateBy(deltaRadians: number): void {
     this.azimuthTarget += deltaRadians;
@@ -72,7 +82,7 @@ export class CameraController {
     const unitsPerPixel = (2 * this.halfHeightTarget) / viewportHeight;
     const sinAzimuth = Math.sin(this.azimuthTarget);
     const cosAzimuth = Math.cos(this.azimuthTarget);
-    const sinElevation = Math.sin(this.elevation);
+    const sinElevation = Math.max(0.1, Math.sin(this.elevationTarget));
 
     // Camera screen-right and the horizontal projection of screen-up.
     const rightX = cosAzimuth;
@@ -111,6 +121,7 @@ export class CameraController {
    */
   update(dt: number): boolean {
     this.azimuth = THREE.MathUtils.damp(this.azimuth, this.azimuthTarget, CAMERA.rotationDamping, dt);
+    this.elevation = THREE.MathUtils.damp(this.elevation, this.elevationTarget, CAMERA.rotationDamping, dt);
     this.center.x = THREE.MathUtils.damp(this.center.x, this.centerTarget.x, CAMERA.panDamping, dt);
     this.center.z = THREE.MathUtils.damp(this.center.z, this.centerTarget.z, CAMERA.panDamping, dt);
     this.halfHeight = THREE.MathUtils.damp(
@@ -121,6 +132,11 @@ export class CameraController {
     );
 
     const horizontal = Math.cos(this.elevation) * CAMERA.distance;
+    if (this.viewMode === 'top') {
+      this.camera.up.set(-Math.sin(this.azimuth), 0, -Math.cos(this.azimuth));
+    } else {
+      this.camera.up.set(0, 1, 0);
+    }
     this.camera.position.set(
       this.center.x + Math.sin(this.azimuth) * horizontal,
       this.center.y + Math.sin(this.elevation) * CAMERA.distance,
@@ -135,6 +151,7 @@ export class CameraController {
   isAnimating(): boolean {
     return (
       Math.abs(this.azimuthTarget - this.azimuth) > 1e-4 ||
+      Math.abs(this.elevationTarget - this.elevation) > 1e-4 ||
       Math.abs(this.centerTarget.x - this.center.x) > 1e-3 ||
       Math.abs(this.centerTarget.z - this.center.z) > 1e-3 ||
       Math.abs(this.halfHeightTarget - this.halfHeight) > 1e-3
