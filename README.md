@@ -46,7 +46,8 @@ URL parameters (used by the automated verification harness):
 
 | Input | Action |
 | --- | --- |
-| Drag (mouse or one finger) | Rotate the camera around the plot |
+| Left-drag (mouse) / one finger (touch) | Pan the map |
+| Right-drag (mouse) | Rotate the camera around the plot |
 | Scroll wheel / trackpad pinch | Zoom in / out |
 | Two-finger pinch | Zoom in / out (touch) |
 
@@ -57,7 +58,8 @@ The first runnable prototype contains exactly the terrain slice (ROADMAP Phase 0
 - Flat 256 × 256 m buildable terrain with procedural grass-and-soil surface colouring (no textures).
 - Decorative outer perimeter: meadow apron, boundary kerb, instanced low-poly trees, bushes, rocks, grass tufts, and limited flowers — all outside the buildable area.
 - Fixed daytime lighting with soft, one-shot shadow maps and configurable quality presets.
-- Isometric orthographic camera with damped rotation and zoom; mouse and touch input.
+- Isometric orthographic camera with damped pan, rotation, and zoom; mouse and touch input.
+- Shared world-space grass/soil colour field across the buildable plot and outer apron, with matching samples along the plot boundary.
 - Render-on-demand loop, resize/visibility handling, and full GPU-resource disposal.
 
 Not implemented (by design): buildings, roads, farms, workers, factories, economy, inventory, multiplayer, progression, build mode, grid overlay.
