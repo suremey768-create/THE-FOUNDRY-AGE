@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { WorldDocumentV1 } from '../world/model/WorldDocument.ts';
-import { fbm2, hash2, smoothstep } from './random';
+import { fbm2, hash2, smoothstep } from './random.ts';
 
 /**
  * Three.js terrain view derived exclusively from the canonical WorldDocument.

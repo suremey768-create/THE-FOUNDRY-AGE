@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import type { WorldDocumentV1 } from '../world/model/WorldDocument.ts';
 import { assertValidWorldDocument } from '../world/model/WorldValidation.ts';
-import { Materials } from './materials';
-import { Perimeter } from './Perimeter';
-import { Terrain } from './Terrain';
+import { Materials } from './materials.ts';
+import { Perimeter } from './Perimeter.ts';
+import { Terrain } from './Terrain.ts';
 
 export interface ElevationStats { min: number; max: number; range: number; tolerance: number; flat: boolean; }
 export interface BuildableCellAudit { cellSize: number; cells: number; buildable: number; allBuildable: boolean; }
