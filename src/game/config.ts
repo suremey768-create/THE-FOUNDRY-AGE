@@ -82,6 +82,7 @@ export const CAMERA = {
   /** Exponential damping rates (higher = snappier). */
   rotationDamping: 10,
   zoomDamping: 8,
+  panDamping: 12,
 } as const;
 
 /** Seed for all deterministic procedural content (terrain tinting, perimeter scatter). */
