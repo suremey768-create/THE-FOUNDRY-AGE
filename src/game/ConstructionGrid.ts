@@ -22,12 +22,12 @@ export interface PlacementCheck {
 /** Maps a world-space ground point to the containing 1 m cell. */
 export function worldToCell(x: number, z: number): GridCell | null {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
-  if (x < -WORLD.plotHalf || x >= WORLD.plotHalf || z < -WORLD.plotHalf || z >= WORLD.plotHalf) {
+  if (x < -WORLD.plotHalf || x > WORLD.plotHalf || z < -WORLD.plotHalf || z > WORLD.plotHalf) {
     return null;
   }
   return {
-    i: Math.floor((x + WORLD.plotHalf) / GRID_CELL_SIZE),
-    j: Math.floor((z + WORLD.plotHalf) / GRID_CELL_SIZE),
+    i: Math.min(GRID_CELLS - 1, Math.floor((x + WORLD.plotHalf) / GRID_CELL_SIZE)),
+    j: Math.min(GRID_CELLS - 1, Math.floor((z + WORLD.plotHalf) / GRID_CELL_SIZE)),
   };
 }
 
