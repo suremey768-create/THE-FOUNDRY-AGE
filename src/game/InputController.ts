@@ -39,6 +39,7 @@ export class InputController {
   private pinchStartDistance = 0;
   private pinchStartZoom = 0;
   private previousTwistAngle = 0;
+  private pointerInputEnabled = true;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -54,6 +55,14 @@ export class InputController {
     this.canvas.addEventListener('contextmenu', this.onContextMenu);
   }
 
+  /** Temporarily hand pointer gestures to construction placement. Wheel zoom remains active. */
+  setPointerInputEnabled(enabled: boolean): void {
+    this.pointerInputEnabled = enabled;
+    this.pointers.clear();
+    this.mode = 'idle';
+    this.activePointerId = null;
+  }
+
   dispose(): void {
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
     window.removeEventListener('pointermove', this.onPointerMove);
@@ -65,6 +74,7 @@ export class InputController {
   }
 
   private onPointerDown = (event: PointerEvent): void => {
+    if (!this.pointerInputEnabled) return;
     // Desktop: left button pans and right button rotates. Touch/pen pans.
     if (event.pointerType === 'mouse' && event.button !== 0 && event.button !== 2) return;
 
@@ -95,6 +105,7 @@ export class InputController {
   };
 
   private onPointerMove = (event: PointerEvent): void => {
+    if (!this.pointerInputEnabled) return;
     const point = this.pointers.get(event.pointerId);
     if (!point) return;
 
@@ -138,6 +149,7 @@ export class InputController {
   };
 
   private onPointerUp = (event: PointerEvent): void => {
+    if (!this.pointerInputEnabled) return;
     if (!this.pointers.delete(event.pointerId)) return;
 
     if (this.mode === 'pinch') {
