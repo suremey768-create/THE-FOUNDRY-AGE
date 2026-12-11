@@ -109,7 +109,7 @@ export class InputController {
 
     if (this.mode === 'pinch') {
       if (this.pointers.size === 1) {
-        // One finger remains: switch back to rotation, anchored on it.
+        // One finger remains: resume panning, anchored on it.
         const [remainingId] = this.pointers.keys();
         this.mode = 'pan';
         this.activePointerId = remainingId;
