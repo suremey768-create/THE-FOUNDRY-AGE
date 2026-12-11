@@ -7,10 +7,12 @@ on:
       - feature/nova-map-editor-design
       - feature/nova-map-editor-world-document
       - feature/nova-world-renderer-mobile-shell
+      - feature/nova-map-editor-mobile-shell
   push:
     branches:
       - feature/nova-map-editor-world-document
       - feature/nova-world-renderer-mobile-shell
+      - feature/nova-map-editor-mobile-shell
 
 permissions:
   contents: read

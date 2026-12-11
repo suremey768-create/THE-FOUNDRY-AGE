@@ -63,6 +63,7 @@ export class Game {
   private readonly buildCancel: HTMLButtonElement | null;
   private readonly buildStatus: HTMLElement | null;
   private readonly editorToggle: HTMLButtonElement | null;
+  private readonly editorClose: HTMLButtonElement | null;
   private readonly editorPanel: HTMLElement | null;
   private readonly editorStatus: HTMLElement | null;
   private readonly editorIso: HTMLButtonElement | null;
@@ -125,6 +126,7 @@ export class Game {
     this.buildCancel = document.getElementById('build-cancel') as HTMLButtonElement | null;
     this.buildStatus = document.getElementById('build-status');
     this.editorToggle = document.getElementById('editor-toggle') as HTMLButtonElement | null;
+    this.editorClose = document.getElementById('editor-close') as HTMLButtonElement | null;
     this.editorPanel = document.getElementById('editor-panel');
     this.editorStatus = document.getElementById('editor-status');
     this.editorIso = document.getElementById('editor-view-iso') as HTMLButtonElement | null;
@@ -134,6 +136,7 @@ export class Game {
     this.buildRotate?.addEventListener('click', this.onBuildRotate);
     this.buildCancel?.addEventListener('click', this.onBuildCancel);
     this.editorToggle?.addEventListener('click', this.onEditorToggle);
+    this.editorClose?.addEventListener('click', this.closeEditorPanel);
     this.editorIso?.addEventListener('click', this.onEditorViewIso);
     this.editorTop?.addEventListener('click', this.onEditorViewTop);
     this.editorExport?.addEventListener('click', this.onEditorExport);
@@ -203,6 +206,7 @@ export class Game {
     this.buildRotate?.removeEventListener('click', this.onBuildRotate);
     this.buildCancel?.removeEventListener('click', this.onBuildCancel);
     this.editorToggle?.removeEventListener('click', this.onEditorToggle);
+    this.editorClose?.removeEventListener('click', this.closeEditorPanel);
     this.editorIso?.removeEventListener('click', this.onEditorViewIso);
     this.editorTop?.removeEventListener('click', this.onEditorViewTop);
     this.editorExport?.removeEventListener('click', this.onEditorExport);
@@ -231,6 +235,7 @@ export class Game {
 
   private readonly onGlobalKeyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && this.construction.isBuildMode) this.onBuildCancel();
+    if (event.key === 'Escape' && !this.editorPanel?.hasAttribute('hidden')) this.closeEditorPanel();
   };
 
   private readonly onBuildToggle = (): void => {
@@ -286,7 +291,7 @@ export class Game {
       link.href = url;
       link.download = 'the-foundry-age-map.json';
       link.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       if (this.editorStatus) this.editorStatus.textContent = 'Map JSON exported.';
     } catch (error) {
       if (this.editorStatus) this.editorStatus.textContent = error instanceof Error ? error.message : 'Export failed.';
