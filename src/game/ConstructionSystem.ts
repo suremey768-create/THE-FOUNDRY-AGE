@@ -10,7 +10,7 @@ import {
 } from './ConstructionGrid';
 
 const WORKSHOP_FOOTPRINT: BuildingFootprint = { width: 12, depth: 10 };
-const WORKSHOP_HEIGHT = 6.5;
+const WORKSHOP_HEIGHT = 9.2;
 
 interface PlacedBuilding {
   readonly root: THREE.Group;
