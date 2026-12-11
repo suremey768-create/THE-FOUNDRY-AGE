@@ -3,16 +3,16 @@
 ## Phase 0 — Foundation
 - [x] Establish project documentation baseline
 - [x] Select Three.js for rendering
-- [ ] Confirm target mobile device tier
-- [ ] Scaffold TypeScript + Vite + Three.js
+- [ ] Confirm target mobile device tier (TFA-003)
+- [x] Scaffold TypeScript + Vite + Three.js (three 0.187.0, TypeScript 5.9.3, Vite 8.4.2)
 
 ## Phase 1 — Terrain and camera prototype
-- [ ] Define coordinate convention
-- [ ] Implement flat 256 × 256 buildable terrain
-- [ ] Add separate non-blocking perimeter decoration
-- [ ] Implement isometric default camera, rotation, and zoom
-- [ ] Validate touch behavior on physical devices
-- [ ] Record performance measurements
+- [x] Define coordinate convention (ADR-005)
+- [x] Implement flat 256 × 256 buildable terrain (runtime-verified: dimensions, flatness, full buildability)
+- [x] Add separate non-blocking perimeter decoration (runtime-verified clearance)
+- [x] Implement isometric default camera, rotation, and zoom (mouse, wheel, and touch verified in headless browser)
+- [ ] Validate touch behavior on physical devices (synthetic-event verification done; real devices pending TFA-003)
+- [ ] Record performance measurements (headless CPU-rendering smoke data recorded in TEST_REPORTS.md; on-device percentiles pending)
 
 ## Phase 2 — Construction foundation
 - [ ] Define building footprint data
