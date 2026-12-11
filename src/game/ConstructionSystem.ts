@@ -48,6 +48,10 @@ export class ConstructionSystem {
   private previewState: PreviewState = { anchor: null, valid: false };
   private selected: PlacedBuilding | null = null;
   private selectedOutline: THREE.BoxHelper | null = null;
+  private readonly activePointers = new Set<number>();
+  private activePlacementPointerId: number | null = null;
+  private placementStartX = 0;
+  private placementStartY = 0;
 
   constructor(canvas: HTMLCanvasElement, camera: THREE.Camera, onInvalidate: () => void) {
     this.canvas = canvas;
@@ -76,6 +80,8 @@ export class ConstructionSystem {
 
     this.canvas.addEventListener('pointermove', this.onPointerMove);
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
+    window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('pointercancel', this.onPointerUp);
     window.addEventListener('keydown', this.onKeyDown);
   }
 
@@ -90,6 +96,8 @@ export class ConstructionSystem {
   setBuildMode(enabled: boolean): void {
     this.buildMode = enabled;
     this.canvas.style.cursor = enabled ? 'crosshair' : '';
+    this.activePointers.clear();
+    this.activePlacementPointerId = null;
     this.grid.visible = enabled;
     this.preview.visible = enabled && this.previewState.anchor !== null;
     this.rotation = 0;
@@ -109,6 +117,8 @@ export class ConstructionSystem {
   dispose(): void {
     this.canvas.removeEventListener('pointermove', this.onPointerMove);
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
+    window.removeEventListener('pointerup', this.onPointerUp);
+    window.removeEventListener('pointercancel', this.onPointerUp);
     window.removeEventListener('keydown', this.onKeyDown);
     this.preview.geometry.dispose();
     this.previewMaterial.dispose();
@@ -180,9 +190,17 @@ export class ConstructionSystem {
     if (this.buildMode) {
       event.preventDefault();
       event.stopImmediatePropagation();
+      this.activePointers.add(event.pointerId);
+      if (this.activePointers.size === 1) {
+        this.activePlacementPointerId = event.pointerId;
+        this.placementStartX = event.clientX;
+        this.placementStartY = event.clientY;
+      } else {
+        // A multi-touch gesture is camera input, never a construction tap.
+        this.activePlacementPointerId = null;
+      }
       this.setPointer(event);
       this.updatePreviewFromGround();
-      if (this.previewState.valid && this.previewState.anchor) this.placeWorkshop(this.previewState.anchor);
       return;
     }
 
@@ -193,6 +211,26 @@ export class ConstructionSystem {
       this.selectBuilding(hit);
     } else {
       this.clearSelection();
+    }
+  };
+
+  private onPointerUp = (event: PointerEvent): void => {
+    const wasPlacementTap = this.activePlacementPointerId === event.pointerId;
+    this.activePointers.delete(event.pointerId);
+    if (!this.buildMode) return;
+
+    if (wasPlacementTap && this.activePointers.size === 0) {
+      const movement = Math.hypot(event.clientX - this.placementStartX, event.clientY - this.placementStartY);
+      this.activePlacementPointerId = null;
+      if (movement <= 8) {
+        this.setPointer(event);
+        this.updatePreviewFromGround();
+        if (this.previewState.valid && this.previewState.anchor) {
+          this.placeWorkshop(this.previewState.anchor);
+        }
+      }
+    } else if (this.activePointers.size === 0) {
+      this.activePlacementPointerId = null;
     }
   };
 
