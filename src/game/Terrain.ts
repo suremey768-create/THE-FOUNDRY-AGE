@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { WORLD } from './config';
-import { fbm2, hash2, smoothstep } from './random';
+import { fbm2, smoothstep } from './random';
 
 /**
  * The buildable plot: an exactly flat 256 x 256 m surface at elevation 0,
@@ -95,9 +95,6 @@ export class Terrain {
       soil.copy(soilLight).lerp(soilDark, soilField);
       out.copy(grass).lerp(soil, smoothstep(0.56, 0.74, soilField) * 0.85);
       if (worn > 0) out.lerp(dryGrass, worn * 0.3);
-
-      // Fine speckle to avoid smooth colour gradients.
-      out.multiplyScalar(1 + (hash2(i, 977) - 0.5) * 0.07);
 
       colors[i * 3] = out.r;
       colors[i * 3 + 1] = out.g;
