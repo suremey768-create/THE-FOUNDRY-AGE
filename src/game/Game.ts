@@ -119,6 +119,7 @@ export class Game {
     this.buildToggle?.addEventListener('click', this.onBuildToggle);
     this.buildRotate?.addEventListener('click', this.onBuildRotate);
     this.buildCancel?.addEventListener('click', this.onBuildCancel);
+    window.addEventListener('keydown', this.onGlobalKeyDown);
 
     this.resizeObserver = new ResizeObserver(() => this.onResize());
     this.resizeObserver.observe(this.container);
@@ -183,6 +184,7 @@ export class Game {
     this.buildToggle?.removeEventListener('click', this.onBuildToggle);
     this.buildRotate?.removeEventListener('click', this.onBuildRotate);
     this.buildCancel?.removeEventListener('click', this.onBuildCancel);
+    window.removeEventListener('keydown', this.onGlobalKeyDown);
     this.construction.dispose();
     this.input.dispose();
     this.world.dispose();
@@ -203,6 +205,10 @@ export class Game {
       this.renderer.render(this.scene, this.cameraController.camera);
       this.needsRender = false;
     }
+  };
+
+  private readonly onGlobalKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape' && this.construction.isBuildMode) this.onBuildCancel();
   };
 
   private readonly onBuildToggle = (): void => {
