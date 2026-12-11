@@ -3,22 +3,42 @@ import type { CameraController } from './CameraController';
 const WHEEL_ZOOM_RATE = 0.0012;
 const PINCH_DEAD_ZONE_PX = 8;
 
+/** A tracked active pointer: last position plus its hardware type. */
+interface TrackedPointer {
+  x: number;
+  y: number;
+  type: string;
+}
+
 /**
  * Pointer and wheel input for the terrain prototype.
  *
  * Desktop: left-drag pans; right-drag rotates; wheel zooms.
- * Touch: one finger pans; two fingers pinch-zoom. Gestures never conflict.
+ * Touch: one finger pans; two fingers pinch-zoom AND twist-rotate the map at
+ * the same time (the map content follows the fingers).
+ *
+ * Gesture separation rules:
+ * - Pointer Events are the only input source (no Touch Events), so a gesture
+ *   is never delivered twice.
+ * - Each gesture owns exactly one mode ('pan' | 'rotate' | 'pinch'); mode
+ *   switches happen on pointerdown/up transitions, never mid-move.
+ * - Two-finger gestures start from a fresh baseline (distance, zoom, twist
+ *   angle) captured when the second finger lands, so no camera jump occurs
+ *   when a gesture begins or ends.
+ * - Pinch/rotate only engage when both pointers are touch/pen — a mouse
+ *   joining a touch keeps the active pan undisturbed.
  *
  * Scrolling and browser gestures over the viewport are suppressed in
  * combination with CSS (touch-action: none, overscroll-behavior: none).
  */
 export class InputController {
-  private readonly pointers = new Map<number, { x: number; y: number }>();
+  private readonly pointers = new Map<number, TrackedPointer>();
   private mode: 'idle' | 'pan' | 'rotate' | 'pinch' = 'idle';
   private activePointerId: number | null = null;
   private rotatePixelsPerTurn = 600;
   private pinchStartDistance = 0;
   private pinchStartZoom = 0;
+  private previousTwistAngle = 0;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -48,7 +68,7 @@ export class InputController {
     // Desktop: left button pans and right button rotates. Touch/pen pans.
     if (event.pointerType === 'mouse' && event.button !== 0 && event.button !== 2) return;
 
-    this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, type: event.pointerType });
     // Best effort: keeps receiving moves outside the element for real pointers.
     // Synthetic/untrusted pointers (used in automated tests) have no active
     // capture, so this may throw — that is fine and must not break input.
@@ -63,12 +83,14 @@ export class InputController {
       this.activePointerId = event.pointerId;
       // One full drag across the viewport height = one full revolution.
       this.rotatePixelsPerTurn = Math.max(this.canvas.clientHeight, 480);
-    } else if (this.pointers.size === 2) {
+    } else if (this.pointers.size === 2 && this.touchPointers().length === 2) {
+      // Fresh baseline for the two-finger gesture: no zoom or rotation jump.
       this.mode = 'pinch';
       this.activePointerId = null;
-      const points = [...this.pointers.values()];
-      this.pinchStartDistance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+      const [a, b] = this.touchPointers();
+      this.pinchStartDistance = Math.hypot(a.x - b.x, a.y - b.y);
       this.pinchStartZoom = this.camera.zoomTargetUnits;
+      this.previousTwistAngle = Math.atan2(b.y - a.y, b.x - a.x);
     }
   };
 
@@ -95,11 +117,22 @@ export class InputController {
     }
 
     if (this.mode === 'pinch' && this.pointers.size === 2) {
-      const points = [...this.pointers.values()];
-      const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+      const [a, b] = this.touchPointers();
+      if (!a || !b) return;
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
       if (distance > PINCH_DEAD_ZONE_PX) {
         // Fingers apart => smaller visible height => zoom in.
         this.camera.setZoom((this.pinchStartZoom * this.pinchStartDistance) / distance);
+
+        // Twist rotation: the map content follows the fingers, so a
+        // clockwise screen twist (positive angle in y-down pixel space)
+        // rotates the content clockwise (positive azimuth delta).
+        const angle = Math.atan2(b.y - a.y, b.x - a.x);
+        let delta = angle - this.previousTwistAngle;
+        if (delta > Math.PI) delta -= Math.PI * 2;
+        else if (delta < -Math.PI) delta += Math.PI * 2;
+        this.camera.rotateBy(delta);
+        this.previousTwistAngle = angle;
       }
     }
   };
@@ -109,7 +142,8 @@ export class InputController {
 
     if (this.mode === 'pinch') {
       if (this.pointers.size === 1) {
-        // One finger remains: resume panning, anchored on it.
+        // One finger remains: resume panning, anchored on it. Its stored
+        // position is its last location, so the pan continues without a jump.
         const [remainingId] = this.pointers.keys();
         this.mode = 'pan';
         this.activePointerId = remainingId;
@@ -142,4 +176,9 @@ export class InputController {
   private onContextMenu = (event: Event): void => {
     event.preventDefault();
   };
+
+  /** Active touch/pen pointers (mouse pointers never form two-finger gestures). */
+  private touchPointers(): TrackedPointer[] {
+    return [...this.pointers.values()].filter((p) => p.type !== 'mouse');
+  }
 }

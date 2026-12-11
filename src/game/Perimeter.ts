@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SEED, WORLD } from './config';
-import { createRng, fbm2, hash2, hashString, smoothstep } from './random';
+import { createRng, hash2, hashString } from './random';
+import { paintMeadowSurface } from './Terrain';
 
 /** Scatter placement rule for one decoration type. */
 interface ScatterRule {
@@ -54,40 +55,36 @@ export interface PerimeterReport {
  * buildable plot.
  *
  * Contents (restrained, per WORLD_DESIGN.md / ART_DIRECTION.md):
- * - a natural meadow apron larger than the plot,
- * - a low, flush kerb ring that visually marks the buildable boundary,
+ * - a natural meadow ring that CONTINUES the plot surface seamlessly: the
+ *   ring's inner edge coincides with the plot boundary, shares the same
+ *   material, the same 8 m sampling grid, and the same world-space colour
+ *   field (paintMeadowSurface), all at exactly y = 0 — the buildable
+ *   boundary is technically enforced but visually invisible;
  * - scattered low-poly trees, bushes, rocks, grass tufts, and a limited
  *   number of flowers, all placed on instanced meshes.
  *
- * The whole perimeter costs 9 draw calls: ground, kerb, and one InstancedMesh
+ * The whole perimeter costs 8 draw calls: ground ring and one InstancedMesh
  * per decoration type (7). No object is placed inside the plot; each scatter
  * rule enforces a margin larger than the object's radius.
  */
 export class Perimeter {
   readonly group = new THREE.Group();
   private readonly instancedMeshes: THREE.InstancedMesh[] = [];
-  private readonly groundGeometry: THREE.PlaneGeometry;
-  private readonly kerbGeometry: THREE.BufferGeometry;
+  private readonly groundGeometry: THREE.BufferGeometry;
 
   constructor(
     surfaceMaterial: THREE.Material,
     instancedMaterial: THREE.Material,
-    kerbMaterial: THREE.Material,
   ) {
     this.group.name = 'perimeter';
 
     this.groundGeometry = this.buildGroundGeometry();
     const ground = new THREE.Mesh(this.groundGeometry, surfaceMaterial);
     ground.name = 'perimeter-ground';
-    ground.position.y = -0.08; // strictly below the plot surface; no z-fighting
+    // Coplanar with the plot surface (y = 0): the shared boundary has no
+    // step, and the colour field continues without a visible seam.
     ground.receiveShadow = true;
     this.group.add(ground);
-
-    this.kerbGeometry = this.buildKerbGeometry();
-    const kerb = new THREE.Mesh(this.kerbGeometry, kerbMaterial);
-    kerb.name = 'boundary-kerb';
-    kerb.receiveShadow = true;
-    this.group.add(kerb);
 
     this.addScatter(surfaceMaterial, instancedMaterial);
   }
@@ -129,80 +126,50 @@ export class Perimeter {
 
   dispose(): void {
     this.groundGeometry.dispose();
-    this.kerbGeometry.dispose();
     for (const mesh of this.instancedMeshes) mesh.geometry.dispose();
   }
 
   // --- Construction helpers -------------------------------------------------
 
   /**
-   * Meadow apron around the plot, with its own darker natural tinting and a
-   * slightly worn transition band next to the kerb.
+   * Meadow ring around the plot, with a rectangular hole exactly matching
+   * the plot boundary. Built from four strips, each sampled on the SAME 8 m
+   * world grid as the plot mesh (256/32 = 1680/210 = 712/89 = 256/32 = 8),
+   * so vertices coincide along the shared boundary and the shared colour
+   * field interpolates identically on both sides — an invisible seam. All
+   * strips sit at y = 0, coplanar with the plot: no step, no overlap, no
+   * z-fighting. Distance fog (Game) hides the far edge of the ring.
    */
-  private buildGroundGeometry(): THREE.PlaneGeometry {
-    const size = WORLD.groundHalf * 2;
-    // Eight-metre samples align exactly with the plot boundary (±128 m),
-    // sharing the world-space colour field without an excessive vertex cost.
-    const geometry = new THREE.PlaneGeometry(size, size, 210, 210);
-    geometry.rotateX(-Math.PI / 2);
-    this.paintGround(geometry);
-    return geometry;
-  }
+  private buildGroundGeometry(): THREE.BufferGeometry {
+    const outer = WORLD.groundHalf; // 840
+    const inner = WORLD.plotHalf; // 128
+    const span = outer - inner; // 712
+    const mid = inner + span / 2; // 484 — centre line of each side strip
 
-  private paintGround(geometry: THREE.PlaneGeometry): void {
-    const position = geometry.attributes.position as THREE.BufferAttribute;
-    const colors = new Float32Array(position.count * 3);
+    // Segment counts keep every sample on the 8 m grid (see Terrain.ts).
+    const longSegments = (outer * 2) / 8; // 210
+    const spanSegments = span / 8; // 89
+    const innerSegments = (inner * 2) / 8; // 32
 
-    // Keep the apron on the exact same palette and procedural field as the
-    // buildable plot. Sampling is world-space, so the shared boundary matches.
-    const grassLight = new THREE.Color(0x7c9a5c);
-    const grassDark = new THREE.Color(0x5d7c45);
-    const soilLight = new THREE.Color(0x9c7f5b);
-    const soilDark = new THREE.Color(0x7f6547);
-    const dryGrass = new THREE.Color(0x8d9a5e);
-    const grass = new THREE.Color();
-    const soil = new THREE.Color();
-    const out = new THREE.Color();
+    const north = new THREE.PlaneGeometry(outer * 2, span, longSegments, spanSegments)
+      .rotateX(-Math.PI / 2)
+      .translate(0, 0, mid);
+    const south = new THREE.PlaneGeometry(outer * 2, span, longSegments, spanSegments)
+      .rotateX(-Math.PI / 2)
+      .translate(0, 0, -mid);
+    const west = new THREE.PlaneGeometry(span, inner * 2, spanSegments, innerSegments)
+      .rotateX(-Math.PI / 2)
+      .translate(-mid, 0, 0);
+    const east = new THREE.PlaneGeometry(span, inner * 2, spanSegments, innerSegments)
+      .rotateX(-Math.PI / 2)
+      .translate(mid, 0, 0);
 
-    for (let i = 0; i < position.count; i++) {
-      const x = position.getX(i);
-      const z = position.getZ(i);
-      const tone = fbm2(x * 0.016 + 7.3, z * 0.016 + 3.1, 3);
-      const soilField = fbm2(x * 0.05 + 61.7, z * 0.05 + 23.9, 3);
-      const edgeDistance = WORLD.plotHalf - Math.max(Math.abs(x), Math.abs(z));
-      const worn = 1 - smoothstep(2.5, 7, edgeDistance);
-
-      grass.copy(grassLight).lerp(grassDark, tone);
-      soil.copy(soilLight).lerp(soilDark, soilField);
-      out.copy(grass).lerp(soil, smoothstep(0.56, 0.74, soilField) * 0.85);
-      if (worn > 0) out.lerp(dryGrass, worn * 0.3);
-      colors[i * 3] = out.r;
-      colors[i * 3 + 1] = out.g;
-      colors[i * 3 + 2] = out.b;
+    const merged = mergeGeometries([north, south, west, east], false);
+    if (!merged) {
+      throw new Error('Perimeter: failed to merge ground ring strips.');
     }
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  }
-
-  /**
-   * Low flush kerb edging just outside the plot boundary: four merged boxes
-   * forming a square ring. North/south boxes run full length; east/west boxes
-   * stop short so nothing overlaps. Top surface sits ~9 cm above grade —
-   * clearly visible, but far too low to read as an obstacle, and entirely
-   * outside the buildable area.
-   */
-  private buildKerbGeometry(): THREE.BufferGeometry {
-    const width = 1.35; // ring thickness in metres
-    const height = 0.12;
-    const outer = WORLD.plotHalf + width; // 129.35
-    const long = outer * 2;
-    const short = WORLD.plotSize; // stops exactly at the plot corner lines
-
-    const north = new THREE.BoxGeometry(long, height, width).translate(0, 0.02, WORLD.plotHalf + width / 2);
-    const south = new THREE.BoxGeometry(long, height, width).translate(0, 0.02, -(WORLD.plotHalf + width / 2));
-    const east = new THREE.BoxGeometry(width, height, short).translate(WORLD.plotHalf + width / 2, 0.02, 0);
-    const west = new THREE.BoxGeometry(width, height, short).translate(-(WORLD.plotHalf + width / 2), 0.02, 0);
-
-    return mergeParts([north, south, east, west]);
+    paintMeadowSurface(merged);
+    return merged;
   }
 
   private addScatter(surfaceMaterial: THREE.Material, instancedMaterial: THREE.Material): void {

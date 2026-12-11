@@ -59,8 +59,13 @@ export class CameraController {
   }
 
   /**
-   * Pan the map by a pointer delta in CSS pixels. The world follows the
-   * pointer, using the current isometric screen basis and orthographic scale.
+   * Pan the map by a pointer delta in CSS pixels. Grab-the-map semantics: the
+   * ground content follows the pointer — dragging right moves the map right,
+   * dragging down moves the map down on screen. The camera centre therefore
+   * moves against the pointer, using the current isometric screen basis and
+   * orthographic scale:
+   *   centre -= dX * (screen-right basis)
+   *   centre += dY * (screen-up basis)   // pointer down => view slides toward the viewer
    */
   panByPixels(deltaX: number, deltaY: number, viewportHeight: number): void {
     if (viewportHeight <= 0) return;
@@ -77,8 +82,8 @@ export class CameraController {
     const upX = -sinAzimuth / sinElevation;
     const upZ = -cosAzimuth / sinElevation;
 
-    this.centerTarget.x += -deltaX * unitsPerPixel * rightX - deltaY * unitsPerPixel * upX;
-    this.centerTarget.z += -deltaX * unitsPerPixel * rightZ - deltaY * unitsPerPixel * upZ;
+    this.centerTarget.x += -deltaX * unitsPerPixel * rightX + deltaY * unitsPerPixel * upX;
+    this.centerTarget.z += -deltaX * unitsPerPixel * rightZ + deltaY * unitsPerPixel * upZ;
 
     // Keep the camera within the playable world and its immediate surroundings.
     const limit = WORLD.plotHalf + WORLD.decorationHalf;

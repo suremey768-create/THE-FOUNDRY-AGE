@@ -3,24 +3,76 @@ import { WORLD } from './config';
 import { fbm2, smoothstep } from './random';
 
 /**
+ * The shared meadow colour law for ALL ground surfaces (buildable plot and
+ * perimeter ring). Both meshes sample this exact world-space field, so the
+ * ground reads as one continuous natural surface — the technical buildable
+ * boundary (|x| or |z| = 128 m) is invisible by construction.
+ *
+ * Three seeded fBm layers produce broad meadow tone variation, patchy soil
+ * blending, and a restrained uniform dry-grass cast. All colours are written
+ * in the renderer's linear working space via THREE.Color. There is
+ * deliberately NO edge/boundary treatment here.
+ */
+export function paintMeadowSurface(geometry: THREE.BufferGeometry): void {
+  const position = geometry.attributes.position as THREE.BufferAttribute;
+  const colors = new Float32Array(position.count * 3);
+
+  const grassLight = new THREE.Color(0x7c9a5c);
+  const grassDark = new THREE.Color(0x5d7c45);
+  const soilLight = new THREE.Color(0x9c7f5b);
+  const soilDark = new THREE.Color(0x7f6547);
+  const dryGrass = new THREE.Color(0x8d9a5e);
+
+  const grass = new THREE.Color();
+  const soil = new THREE.Color();
+  const out = new THREE.Color();
+
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const z = position.getZ(i);
+
+    // Broad meadow tone variation (patches ~60 m across).
+    const tone = fbm2(x * 0.016 + 7.3, z * 0.016 + 3.1, 3);
+    // Soil patches (~20 m across), kept patchy and restrained.
+    const soilField = fbm2(x * 0.05 + 61.7, z * 0.05 + 23.9, 3);
+
+    grass.copy(grassLight).lerp(grassDark, tone);
+    soil.copy(soilLight).lerp(soilDark, soilField);
+    out.copy(grass).lerp(soil, smoothstep(0.56, 0.74, soilField) * 0.85);
+    // Uniform dry cast — identical everywhere, so it cannot mark the boundary.
+    out.lerp(dryGrass, 0.3);
+
+    colors[i * 3] = out.r;
+    colors[i * 3 + 1] = out.g;
+    colors[i * 3 + 2] = out.b;
+  }
+
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+}
+
+/**
  * The buildable plot: an exactly flat 256 x 256 m surface at elevation 0,
  * centred on the world origin.
  *
- * Mesh/material strategy: a single indexed PlaneGeometry with a procedural
- * vertex-colour layer (seeded fBm noise) provides the natural grass-and-soil
- * treatment without any texture memory. The interior is deliberately free of
- * objects; only surface colour varies (TER-004/TER-005).
+ * Mesh/material strategy: a single indexed PlaneGeometry with the shared
+ * procedural vertex-colour layer (paintMeadowSurface) — the same colour law,
+ * material, and 8 m sampling grid as the surrounding perimeter ring, so the
+ * two surfaces join with coincident vertices and identical colours along the
+ * shared boundary. The interior is deliberately free of objects; only surface
+ * colour varies (TER-004/TER-005).
  */
 export class Terrain {
   readonly mesh: THREE.Mesh;
   private readonly geometry: THREE.PlaneGeometry;
 
   constructor(material: THREE.Material) {
-    // 128 segments => 2 m colour resolution across the plot.
-    this.geometry = new THREE.PlaneGeometry(WORLD.plotSize, WORLD.plotSize, 128, 128);
+    // 32 segments => 8 m colour samples, the same world-space grid as the
+    // perimeter ring (see Perimeter.buildGroundGeometry): boundary vertices
+    // coincide exactly, so the seam interpolates identically on both sides.
+    this.geometry = new THREE.PlaneGeometry(WORLD.plotSize, WORLD.plotSize, 32, 32);
     this.geometry.rotateX(-Math.PI / 2);
     this.geometry.computeBoundingBox();
-    this.applySurfaceColors();
+    paintMeadowSurface(this.geometry);
 
     this.mesh = new THREE.Mesh(this.geometry, material);
     this.mesh.name = 'buildable-plot';
@@ -55,52 +107,5 @@ export class Terrain {
 
   dispose(): void {
     this.geometry.dispose();
-  }
-
-  /**
-   * Restrained grass-and-soil tinting.
-   *
-   * Three seeded fBm layers produce: broad meadow tone variation, patchy
-   * soil blending, and a slightly worn band near the plot edge; a fine
-   * per-vertex speckle breaks up interpolation banding. All colours are
-   * written in the renderer's linear working space via THREE.Color.
-   */
-  private applySurfaceColors(): void {
-    const position = this.geometry.attributes.position as THREE.BufferAttribute;
-    const colors = new Float32Array(position.count * 3);
-
-    const grassLight = new THREE.Color(0x7c9a5c);
-    const grassDark = new THREE.Color(0x5d7c45);
-    const soilLight = new THREE.Color(0x9c7f5b);
-    const soilDark = new THREE.Color(0x7f6547);
-    const dryGrass = new THREE.Color(0x8d9a5e);
-
-    const grass = new THREE.Color();
-    const soil = new THREE.Color();
-    const out = new THREE.Color();
-
-    for (let i = 0; i < position.count; i++) {
-      const x = position.getX(i);
-      const z = position.getZ(i);
-
-      // Broad meadow tone variation (patches ~60 m across).
-      const tone = fbm2(x * 0.016 + 7.3, z * 0.016 + 3.1, 3);
-      // Soil patches (~20 m across), kept patchy and restrained.
-      const soilField = fbm2(x * 0.05 + 61.7, z * 0.05 + 23.9, 3);
-      // Metres to the nearest plot edge, for a subtle worn margin.
-      const edgeDistance = WORLD.plotHalf - Math.max(Math.abs(x), Math.abs(z));
-      const worn = 1 - smoothstep(2.5, 7, edgeDistance);
-
-      grass.copy(grassLight).lerp(grassDark, tone);
-      soil.copy(soilLight).lerp(soilDark, soilField);
-      out.copy(grass).lerp(soil, smoothstep(0.56, 0.74, soilField) * 0.85);
-      if (worn > 0) out.lerp(dryGrass, worn * 0.3);
-
-      colors[i * 3] = out.r;
-      colors[i * 3 + 1] = out.g;
-      colors[i * 3 + 2] = out.b;
-    }
-
-    this.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   }
 }

@@ -39,7 +39,7 @@ export class World {
   constructor() {
     this.group.name = 'world';
     this.terrain = new Terrain(this.materials.surface);
-    this.perimeter = new Perimeter(this.materials.surface, this.materials.instanced, this.materials.kerb);
+    this.perimeter = new Perimeter(this.materials.surface, this.materials.instanced);
     this.group.add(this.terrain.mesh, this.perimeter.group);
   }
 
