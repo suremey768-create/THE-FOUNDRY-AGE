@@ -90,3 +90,24 @@ Instance counts (runtime): conifers 43, deciduous 34, bushes 91, large rocks 45,
 3. **Device pixel ratio cap untested above 1.0** (headless browser reports DPR 1); the cap logic is a single `Math.min` call.
 4. `visibilitychange` pause/resume implemented but not browser-verified (headless tab-switching not exercised).
 5. Sustained-session thermal/battery behaviour: out of scope for this report.
+
+
+---
+
+## TFA-008 — Construction vertical slice — 2026-12-11
+
+### Implemented (not yet verified)
+- Separate 1 m build grid (257 lines per axis) toggled by the Build Workshop HUD.
+- Pointer-to-ground raycast and cursor-centred cell snapping.
+- Green valid / red invalid 12 × 10 m workshop preview; 90-degree footprint rotation.
+- Plot-boundary and occupied-cell validation.
+- Workshop blockout placement, click selection with outline, and Delete/Backspace demolition.
+- Build mode temporarily disables camera pointer pan/rotation while preserving wheel/pinch zoom.
+- Terrain mesh and world buildability implementation are not modified.
+
+### Verification status
+- **Typecheck:** Not run in this environment.
+- **Production build:** Not run in this environment.
+- **Browser interaction/regression checks:** Pending preview deployment.
+- **Physical-device touch/performance:** Not run.
+- **Conclusion:** Source implementation is committed to the feature branch. No build, runtime, visual, or device pass is claimed until the corresponding checks are actually executed.

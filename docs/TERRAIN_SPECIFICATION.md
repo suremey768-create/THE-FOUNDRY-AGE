@@ -1,33 +1,47 @@
-# Terrain Specification — V1
+# Terrain Specification — V2 Flat Plain
 
 ## Requirements
 
-- **TER-001:** The buildable plot measures exactly 256 × 256 world metres.
-- **TER-002:** The buildable interior is level and has uniform elevation.
+- **TER-001:** The playable plot measures exactly 256 × 256 world metres.
+- **TER-002:** The entire playable interior is level at Y = 0, with an elevation range no greater than 1e-6 m.
 - **TER-003:** The entire interior is available for construction from the beginning.
-- **TER-004:** No prebuilt buildings, roads, farms, or blocking features appear inside the plot.
-- **TER-005:** The surface uses a restrained grass-and-soil visual treatment.
+- **TER-004:** No prebuilt buildings, roads, farms, trees, rocks, or blocking features appear inside the plot.
+- **TER-005:** The surface uses a continuous, restrained grassland treatment with subtle deterministic colour variation; avoid obvious repeating tiles and excessive noise.
 - **TER-006:** Decorative perimeter elements remain outside the buildable boundary.
 - **TER-007:** Perimeter elements do not block or reduce the buildable area.
-- **TER-008:** The construction grid is hidden during normal play and shown only in an appropriate build mode.
-- **TER-009:** A one-metre placement snap is a provisional starting point, subject to building-footprint validation.
-- **TER-010:** Ninety-degree building rotation is provisional and must be validated against the eventual placement design.
+- **TER-008:** The construction grid is hidden during normal play and shown only in build mode.
+- **TER-009:** A one-metre logical placement cell is provisional until representative building footprints are validated.
+- **TER-010:** Ninety-degree building rotation is provisional and must be validated against the placement design.
+- **TER-011:** The playable plot and surrounding ground read as one continuous flat world; no hard world edge is visible within supported camera limits.
+- **TER-012:** The map contains no hills, slopes, cliffs, rivers, lakes, coastlines, or heightmap-based terrain variation.
+
+## Coordinate contract
+
+- 1 world unit = 1 metre.
+- Origin is the centre of the plot: (0, 0, 0).
+- +Y is up, +X east, +Z south.
+- Plot extent is X/Z in [-128, +128].
+- Logical cell (i, j) maps to centre (-127.5 + i, 0, -127.5 + j), for i,j in [0,255].
+- Buildability is determined by world bounds, not by whether a rendered grid line is visible.
 
 ## Acceptance checks
 
-1. Verify the generated plot dimensions from runtime data, not visual estimation.
-2. Verify interior elevation consistency within a documented numerical tolerance.
-3. Verify that every valid interior cell is reported as buildable.
-4. Verify that perimeter decorations do not overlap the buildable region.
-5. Verify grid visibility changes correctly with build mode.
-6. Add automated tests for coordinate conversion and provisional snapping before placement is considered complete.
-7. Benchmark the terrain on representative physical mobile devices and record frame-time percentiles (p50, p95, p99), device details, and thermal conditions.
+1. Verify plot dimensions from runtime geometry: exactly 256 × 256 m.
+2. Verify interior elevation consistency within 1e-6 m.
+3. Verify all 65,536 one-metre cell centres are buildable.
+4. Verify perimeter decorations do not overlap the playable region.
+5. Verify the build grid is hidden outside build mode and does not alter terrain geometry.
+6. Test coordinate conversion, edge inclusion/exclusion, snapping, and building-footprint occupancy.
+7. Verify camera rotation, pan, zoom, and mobile gesture behaviour after map changes.
+8. Benchmark on representative physical mobile devices and record device details plus frame-time p50, p95, and p99.
 
-## Open decisions
+## Implementation constraints
 
-- World origin and axis convention
-- Terrain mesh and material strategy
-- Exact boundary treatment
-- Elevation tolerance
-- Target mobile device tier
-- Whether one-metre snapping works for all planned building footprints
+- Reuse the current Three.js world foundation; do not create a parallel terrain renderer.
+- Keep terrain geometry, logical build grid, buildability validation, and perimeter decoration as separate responsibilities.
+- Preserve the approved terrain/camera baseline and work only on the feature branch.
+- Do not claim mobile performance or touch behaviour is verified without physical-device testing.
+
+## Deferred
+
+Map streaming, chunk loading, unlockable land, roads, buildings, resources, economy, multiplayer, persistence, and backend services.

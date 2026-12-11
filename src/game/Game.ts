@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CameraController } from './CameraController';
+import { ConstructionSystem } from './ConstructionSystem';
 import { QUALITY_PRESETS, type QualityLevel, type QualitySettings } from './config';
 import { InputController } from './InputController';
 import { Lighting } from './Lighting';
@@ -26,6 +27,7 @@ export interface TfaDebugHook {
   cameraController: CameraController;
   renderer: THREE.WebGLRenderer;
   qualityLevel: QualityLevel;
+  construction: ConstructionSystem;
 }
 
 declare global {
@@ -47,12 +49,17 @@ export class Game {
   readonly scene: THREE.Scene;
   readonly world = new World();
   readonly cameraController = new CameraController();
+  readonly construction: ConstructionSystem;
 
   private readonly lighting: Lighting;
   private readonly input: InputController;
   private readonly resizeObserver: ResizeObserver;
   private readonly quality: QualitySettings;
   private readonly qualityLevel: QualityLevel;
+  private readonly buildToggle: HTMLButtonElement | null;
+  private readonly buildRotate: HTMLButtonElement | null;
+  private readonly buildCancel: HTMLButtonElement | null;
+  private readonly buildStatus: HTMLElement | null;
 
   private rafId = 0;
   private lastTime = 0;
@@ -98,6 +105,21 @@ export class Game {
     this.cameraController.update(0); // place camera before first render
 
     this.input = new InputController(this.renderer.domElement, this.cameraController);
+    this.construction = new ConstructionSystem(
+      this.renderer.domElement,
+      this.cameraController.camera,
+      () => this.invalidateRender(),
+    );
+    this.scene.add(this.construction.group);
+
+    this.buildToggle = document.getElementById('build-toggle') as HTMLButtonElement | null;
+    this.buildRotate = document.getElementById('build-rotate') as HTMLButtonElement | null;
+    this.buildCancel = document.getElementById('build-cancel') as HTMLButtonElement | null;
+    this.buildStatus = document.getElementById('build-status');
+    this.buildToggle?.addEventListener('click', this.onBuildToggle);
+    this.buildRotate?.addEventListener('click', this.onBuildRotate);
+    this.buildCancel?.addEventListener('click', this.onBuildCancel);
+    window.addEventListener('keydown', this.onGlobalKeyDown);
 
     this.resizeObserver = new ResizeObserver(() => this.onResize());
     this.resizeObserver.observe(this.container);
@@ -113,6 +135,11 @@ export class Game {
     this.running = true;
     this.lastTime = performance.now();
     this.rafId = requestAnimationFrame(this.loop);
+  }
+
+  /** Request one frame from the render-on-demand loop after a world/UI change. */
+  invalidateRender(): void {
+    this.needsRender = true;
   }
 
   /** Synchronous single render, for screenshots and automated checks. */
@@ -154,6 +181,11 @@ export class Game {
     this.pause();
     this.resizeObserver.disconnect();
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    this.buildToggle?.removeEventListener('click', this.onBuildToggle);
+    this.buildRotate?.removeEventListener('click', this.onBuildRotate);
+    this.buildCancel?.removeEventListener('click', this.onBuildCancel);
+    window.removeEventListener('keydown', this.onGlobalKeyDown);
+    this.construction.dispose();
     this.input.dispose();
     this.world.dispose();
     this.renderer.dispose();
@@ -173,6 +205,46 @@ export class Game {
       this.renderer.render(this.scene, this.cameraController.camera);
       this.needsRender = false;
     }
+  };
+
+  private readonly onGlobalKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape' && this.construction.isBuildMode) this.onBuildCancel();
+  };
+
+  private readonly onBuildToggle = (): void => {
+    const enabled = !this.construction.isBuildMode;
+    this.construction.setBuildMode(enabled);
+    this.input.setPointerInputEnabled(!enabled);
+    if (this.buildToggle) {
+      this.buildToggle.textContent = enabled ? 'Workshop placement active' : 'Build workshop';
+      this.buildToggle.setAttribute('aria-pressed', String(enabled));
+    }
+    if (this.buildRotate) this.buildRotate.disabled = !enabled;
+    if (this.buildCancel) this.buildCancel.hidden = !enabled;
+    if (this.buildStatus) {
+      this.buildStatus.textContent = enabled
+        ? 'Move over the ground · tap/click to place · R or Rotate to turn · Esc to cancel'
+        : 'Tap a placed workshop to select · Delete/Backspace to demolish';
+    }
+    this.invalidateRender();
+  };
+
+  private readonly onBuildRotate = (): void => {
+    this.construction.rotatePreview();
+  };
+
+  private readonly onBuildCancel = (): void => {
+    if (!this.construction.isBuildMode) return;
+    this.construction.setBuildMode(false);
+    this.input.setPointerInputEnabled(true);
+    if (this.buildToggle) {
+      this.buildToggle.textContent = 'Build workshop';
+      this.buildToggle.setAttribute('aria-pressed', 'false');
+    }
+    if (this.buildRotate) this.buildRotate.disabled = true;
+    if (this.buildCancel) this.buildCancel.hidden = true;
+    if (this.buildStatus) this.buildStatus.textContent = 'Tap a placed workshop to select · Delete/Backspace to demolish';
+    this.invalidateRender();
   };
 
   private onResize(): void {
@@ -219,6 +291,7 @@ export class Game {
       cameraController: this.cameraController,
       renderer: this.renderer,
       qualityLevel: this.qualityLevel,
+      construction: this.construction,
     };
   }
 }
