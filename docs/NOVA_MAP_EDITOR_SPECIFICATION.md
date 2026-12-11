@@ -1,6 +1,6 @@
 # Nova Map Editor — Technical & Execution Specification
 
-- **Status:** Design approved; implementation not started
+- **Status:** M0 design approved; M1 world-document foundation implemented and CI-verified on `feature/nova-map-editor-world-document` (not merged)
 - **Date:** 2026-12-11
 - **Decision:** Integrated editor, advanced terrain, both camera modes, full first-version toolset
 - **Runtime:** TypeScript + Three.js + Vite; same repository as The Foundry Age

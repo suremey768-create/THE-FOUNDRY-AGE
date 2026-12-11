@@ -30,10 +30,12 @@
 - [ ] Review design and approve implementation start
 
 ## Phase 4 — World document foundation
-- [ ] Implement typed WorldDocument model and default flat-plain document
-- [ ] Implement schema validation and deterministic JSON serializer/loader
-- [ ] Add round-trip, invalid-document, and compatibility tests
+- [x] Implement typed WorldDocument model and default flat-plain document
+- [x] Implement schema validation and deterministic JSON serializer/loader
+- [x] Add round-trip and invalid-document tests (5 Node test cases)
 - [ ] Generate the current flat runtime world from the document without visual regression
+
+**M1 verification:** GitHub Actions run 48758708403 passed world tests, TypeScript typecheck, and Vite production build. Runtime renderer migration remains intentionally outside M1.
 
 ## Phase 5 — Integrated editor shell
 - [ ] Enter/exit editor mode without a second scene
