@@ -141,9 +141,9 @@ export class Perimeter {
    */
   private buildGroundGeometry(): THREE.PlaneGeometry {
     const size = WORLD.groundHalf * 2;
-    // 14 m colour resolution keeps the apron tinting organic without
-    // meaningfully raising the vertex count (121 x 121 vertices).
-    const geometry = new THREE.PlaneGeometry(size, size, 120, 120);
+    // Four-metre samples align exactly with the plot boundary (±128 m),
+    // allowing both surfaces to share the same world-space colour field.
+    const geometry = new THREE.PlaneGeometry(size, size, 420, 420);
     geometry.rotateX(-Math.PI / 2);
     this.paintGround(geometry);
     return geometry;
@@ -153,26 +153,31 @@ export class Perimeter {
     const position = geometry.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(position.count * 3);
 
-    const meadowLight = new THREE.Color(0x5c7a43);
-    const meadowDark = new THREE.Color(0x4b6637);
-    const dirt = new THREE.Color(0x74664a);
-    const meadow = new THREE.Color();
+    // Keep the apron on the exact same palette and procedural field as the
+    // buildable plot. Sampling is world-space, so the shared boundary matches.
+    const grassLight = new THREE.Color(0x7c9a5c);
+    const grassDark = new THREE.Color(0x5d7c45);
+    const soilLight = new THREE.Color(0x9c7f5b);
+    const soilDark = new THREE.Color(0x7f6547);
+    const dryGrass = new THREE.Color(0x8d9a5e);
+    const grass = new THREE.Color();
+    const soil = new THREE.Color();
     const out = new THREE.Color();
 
     for (let i = 0; i < position.count; i++) {
       const x = position.getX(i);
       const z = position.getZ(i);
-      const tone = fbm2(x * 0.013 + 41.2, z * 0.013 + 87.6, 3);
-      const soilField = fbm2(x * 0.05 + 11.4, z * 0.05 + 59.1, 3);
-      meadow.copy(meadowLight).lerp(meadowDark, tone);
-      out.copy(meadow).lerp(dirt, smoothstep(0.63, 0.82, soilField) * 0.55);
+      const tone = fbm2(x * 0.016 + 7.3, z * 0.016 + 3.1, 3);
+      const soilField = fbm2(x * 0.05 + 61.7, z * 0.05 + 23.9, 3);
+      const edgeDistance = WORLD.plotHalf - Math.max(Math.abs(x), Math.abs(z));
+      const worn = 1 - smoothstep(2.5, 7, edgeDistance);
 
-      // Worn, slightly earthy band right outside the boundary kerb.
-      const chebyshev = Math.max(Math.abs(x), Math.abs(z));
-      const nearEdge = 1 - smoothstep(WORLD.plotHalf + 1.4, WORLD.plotHalf + 6, chebyshev);
-      if (nearEdge > 0) out.lerp(dirt, nearEdge * 0.4);
+      grass.copy(grassLight).lerp(grassDark, tone);
+      soil.copy(soilLight).lerp(soilDark, soilField);
+      out.copy(grass).lerp(soil, smoothstep(0.56, 0.74, soilField) * 0.85);
+      if (worn > 0) out.lerp(dryGrass, worn * 0.3);
+      out.multiplyScalar(1 + (hash2(i, 977) - 0.5) * 0.07);
 
-      out.multiplyScalar(1 + (hash2(i, 4211) - 0.5) * 0.06);
       colors[i * 3] = out.r;
       colors[i * 3 + 1] = out.g;
       colors[i * 3 + 2] = out.b;
