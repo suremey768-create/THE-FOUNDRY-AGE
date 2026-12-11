@@ -4,6 +4,7 @@ import { ConstructionSystem } from './ConstructionSystem';
 import { QUALITY_PRESETS, type QualityLevel, type QualitySettings } from './config';
 import { InputController } from './InputController';
 import { createFlatPlainWorldDocument } from '../world/model/WorldDefaults.ts';
+import { serializeWorldDocument } from '../world/serialization/WorldSerializer.ts';
 import { Lighting } from './Lighting';
 import { World } from './World';
 
@@ -61,6 +62,13 @@ export class Game {
   private readonly buildRotate: HTMLButtonElement | null;
   private readonly buildCancel: HTMLButtonElement | null;
   private readonly buildStatus: HTMLElement | null;
+  private readonly editorToggle: HTMLButtonElement | null;
+  private readonly editorClose: HTMLButtonElement | null;
+  private readonly editorPanel: HTMLElement | null;
+  private readonly editorStatus: HTMLElement | null;
+  private readonly editorIso: HTMLButtonElement | null;
+  private readonly editorTop: HTMLButtonElement | null;
+  private readonly editorExport: HTMLButtonElement | null;
 
   private rafId = 0;
   private lastTime = 0;
@@ -117,9 +125,21 @@ export class Game {
     this.buildRotate = document.getElementById('build-rotate') as HTMLButtonElement | null;
     this.buildCancel = document.getElementById('build-cancel') as HTMLButtonElement | null;
     this.buildStatus = document.getElementById('build-status');
+    this.editorToggle = document.getElementById('editor-toggle') as HTMLButtonElement | null;
+    this.editorClose = document.getElementById('editor-close') as HTMLButtonElement | null;
+    this.editorPanel = document.getElementById('editor-panel');
+    this.editorStatus = document.getElementById('editor-status');
+    this.editorIso = document.getElementById('editor-view-iso') as HTMLButtonElement | null;
+    this.editorTop = document.getElementById('editor-view-top') as HTMLButtonElement | null;
+    this.editorExport = document.getElementById('editor-export') as HTMLButtonElement | null;
     this.buildToggle?.addEventListener('click', this.onBuildToggle);
     this.buildRotate?.addEventListener('click', this.onBuildRotate);
     this.buildCancel?.addEventListener('click', this.onBuildCancel);
+    this.editorToggle?.addEventListener('click', this.onEditorToggle);
+    this.editorClose?.addEventListener('click', this.closeEditorPanel);
+    this.editorIso?.addEventListener('click', this.onEditorViewIso);
+    this.editorTop?.addEventListener('click', this.onEditorViewTop);
+    this.editorExport?.addEventListener('click', this.onEditorExport);
     window.addEventListener('keydown', this.onGlobalKeyDown);
 
     this.resizeObserver = new ResizeObserver(() => this.onResize());
@@ -185,6 +205,11 @@ export class Game {
     this.buildToggle?.removeEventListener('click', this.onBuildToggle);
     this.buildRotate?.removeEventListener('click', this.onBuildRotate);
     this.buildCancel?.removeEventListener('click', this.onBuildCancel);
+    this.editorToggle?.removeEventListener('click', this.onEditorToggle);
+    this.editorClose?.removeEventListener('click', this.closeEditorPanel);
+    this.editorIso?.removeEventListener('click', this.onEditorViewIso);
+    this.editorTop?.removeEventListener('click', this.onEditorViewTop);
+    this.editorExport?.removeEventListener('click', this.onEditorExport);
     window.removeEventListener('keydown', this.onGlobalKeyDown);
     this.construction.dispose();
     this.input.dispose();
@@ -210,6 +235,7 @@ export class Game {
 
   private readonly onGlobalKeyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && this.construction.isBuildMode) this.onBuildCancel();
+    if (event.key === 'Escape' && !this.editorPanel?.hasAttribute('hidden')) this.closeEditorPanel();
   };
 
   private readonly onBuildToggle = (): void => {
@@ -228,6 +254,60 @@ export class Game {
         : 'Tap a placed workshop to select · Delete/Backspace to demolish';
     }
     this.invalidateRender();
+  };
+
+  private readonly onEditorToggle = (): void => {
+    const open = this.editorPanel?.hasAttribute('hidden') ?? true;
+    if (open) {
+      this.editorPanel?.removeAttribute('hidden');
+      document.body.classList.add('editor-open');
+      this.editorToggle?.setAttribute('aria-pressed', 'true');
+      if (this.construction.isBuildMode) this.onBuildCancel();
+      this.updateEditorViewButtons();
+      if (this.editorStatus) this.editorStatus.textContent = 'Editor shell · terrain and composition tools are being added in stages.';
+    } else {
+      this.closeEditorPanel();
+    }
+  };
+
+  private readonly onEditorViewIso = (): void => {
+    this.cameraController.setViewMode('isometric');
+    this.updateEditorViewButtons();
+    this.invalidateRender();
+  };
+
+  private readonly onEditorViewTop = (): void => {
+    this.cameraController.setViewMode('top');
+    this.updateEditorViewButtons();
+    this.invalidateRender();
+  };
+
+  private readonly onEditorExport = (): void => {
+    try {
+      const json = serializeWorldDocument(this.world.document);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'the-foundry-age-map.json';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (this.editorStatus) this.editorStatus.textContent = 'Map JSON exported.';
+    } catch (error) {
+      if (this.editorStatus) this.editorStatus.textContent = error instanceof Error ? error.message : 'Export failed.';
+    }
+  };
+
+  private updateEditorViewButtons(): void {
+    const top = this.cameraController.currentViewMode === 'top';
+    this.editorIso?.setAttribute('aria-pressed', String(!top));
+    this.editorTop?.setAttribute('aria-pressed', String(top));
+  }
+
+  private readonly closeEditorPanel = (): void => {
+    this.editorPanel?.setAttribute('hidden', '');
+    document.body.classList.remove('editor-open');
+    this.editorToggle?.setAttribute('aria-pressed', 'false');
   };
 
   private readonly onBuildRotate = (): void => {
