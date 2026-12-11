@@ -18,13 +18,14 @@
 
 ### Terrain mesh and material strategy
 
-- Single indexed `PlaneGeometry(256, 256, 128, 128)` (2 m colour resolution) with a procedural **vertex-colour** layer from seeded fBm value noise: no textures, no normal maps, no texture memory.
-- One shared `MeshStandardMaterial` (`vertexColors: true`, `flatShading: true`) reused by the plot, the perimeter apron, and vertex-coloured decorations. The whole scene uses four materials.
+- Single shared vertex-colour law `paintMeadowSurface` (Terrain.ts): seeded fBm value noise, no textures, no normal maps, no texture memory. The buildable plot is an indexed `PlaneGeometry(256, 256, 32, 32)` and the perimeter ring is four merged indexed strips (`1680×712`, `712×256` etc.), ALL sampled on the same world-space 8 m grid, so the shared boundary has coincident vertices with identical colours (seamless by construction).
+- One shared `MeshStandardMaterial` (`vertexColors: true`, `flatShading: true`) reused by the plot, the perimeter ring, and vertex-coloured decorations. The whole scene uses three materials.
 
 ### Boundary treatment
 
-- A low, flush **kerb ring** of merged boxes (1.35 m wide, ~0.09 m proud of grade) placed entirely outside `|x|, |z| = 128`, so it visually marks the buildable boundary without entering it.
-- A darker meadow **ground apron** (1680 × 1680 m) surrounds the plot at `y = -0.08`; distance fog blends its far edge into the sky before it can reach the frame at any zoom.
+- **Revised 2026-12-11 (TFA-006): the buildable boundary is visually invisible.** The earlier kerb ring and the 8 cm apron offset were removed as explicit boundary markers; a dry worn band near the edge was replaced by a uniform dry cast so no colour band marks the boundary.
+- The perimeter ground is a ring with a rectangular hole exactly matching the plot, coplanar with it at `y = 0`: no step, no overlap, no z-fighting; the ground reads as one continuous meadow. The technical buildable boundary (`|x| ≤ 128 && |z| ≤ 128`, ADR-003) is unchanged for game logic and placement — future build-mode UI must render its own grid/highlight, not rely on a visible edge.
+- Distance fog blends the ring's far edge into the sky before it can reach the frame at any zoom.
 
 ### Elevation tolerance
 
@@ -34,7 +35,7 @@
 
 - Orthographic, true-isometric default: elevation `35.264°` (`atan(1/√2)`), initial azimuth `45°`, fixed orbit distance `420 m`, near/far `10/1800`.
 - Zoom = orthographic half-height in metres, clamped to `[64, 340]`; default view fits ~200 m of width (clamped), so portrait phones still frame the full plot.
-- Input: drag rotates (one full viewport-height drag ≈ one revolution, matching OrbitControls feel); wheel/trackpad-pinch and two-finger pinch zoom; rotation is suppressed while two pointers are down.
+- Input: left-drag (mouse) / one finger (touch) pans with grab-the-map semantics (the ground content follows the pointer on both axes; the screen basis is `right = (cos az, −sin az)` and `up = (−sin az, −cos az)/sin(elevation)`); right-drag rotates (one full viewport-height drag ≈ one revolution); two-finger twist rotates the map with the fingers while two-finger pinch zooms, both simultaneously; wheel/trackpad-pinch zooms. Pointer Events only (no Touch Events), so gestures never fire twice.
 
 ### Quality configuration
 
@@ -51,4 +52,5 @@
 ## Trade-offs
 
 - Vertex-colour terrain avoids texture memory and asset pipelines at the cost of lower close-up surface detail; acceptable for the prototype, revisit with an art budget pass.
-- A 1680 m apron adds ~21 k triangles but no draw calls (single mesh) and removes the visible world edge.
+- The 8 m shared sampling grid keeps the plot/ring seam mathematically invisible and cheap (ground total ~88 k triangles, single mesh each for plot and ring, no draw-call cost); the ground lost the 2 m fine colour detail of the earlier plot mesh in exchange — acceptable at prototype zoom levels, revisit if close-up detail matters.
+- An invisible boundary means placement UI cannot rely on a visible edge; the build-mode grid (TER-008) must communicate the buildable area instead.
