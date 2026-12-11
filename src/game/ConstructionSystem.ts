@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { WORLD } from './config';
 import {
-  cellCenter,
   cellKey,
   checkPlacement,
   rotateFootprint,
@@ -90,6 +89,7 @@ export class ConstructionSystem {
 
   setBuildMode(enabled: boolean): void {
     this.buildMode = enabled;
+    this.canvas.style.cursor = enabled ? 'crosshair' : '';
     this.grid.visible = enabled;
     this.preview.visible = enabled && this.previewState.anchor !== null;
     this.rotation = 0;
@@ -257,6 +257,7 @@ export class ConstructionSystem {
       if ((object as THREE.Mesh).isMesh) this.placedMeshes.push(object);
     });
     this.selectBuilding(building);
+    this.updatePreviewFromGround();
     this.onInvalidate();
   }
 
@@ -366,8 +367,6 @@ export class ConstructionSystem {
     if ((event.key === 'Delete' || event.key === 'Backspace') && this.selected) {
       event.preventDefault();
       this.demolishSelected();
-    } else if (event.key === 'Escape' && this.buildMode) {
-      this.setBuildMode(false);
     } else if ((event.key === 'r' || event.key === 'R') && this.buildMode) {
       this.rotatePreview();
     }
